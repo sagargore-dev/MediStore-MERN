@@ -1,0 +1,7 @@
+/* Cart page responsive styles */
+@media (max-width: 600px) {
+  .cart-item-img {
+    width: 60px !important;
+    height: 60px !important;
+  }
+}

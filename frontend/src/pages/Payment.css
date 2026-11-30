@@ -1,0 +1,4 @@
+/* Payment page responsive */
+@media (max-width: 600px) {
+  .MuiStepper-root { display: none; }
+}

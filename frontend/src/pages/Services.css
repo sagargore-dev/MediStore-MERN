@@ -1,0 +1,92 @@
+   .header2 {
+       text-align: center;
+       padding: 40px 10px;
+   }
+
+   .header2 h1 {
+       color: darkgreen;
+       font-size: 36px;
+   }
+
+   .header2 p {
+       color: black;
+       margin-top: 10px;
+       font-size: large;
+       font-weight: bold;
+   }
+
+   .hero {
+       display: flex;
+       flex-wrap: wrap;
+       align-items: center;
+       justify-content: space-between;
+       padding: 50px 15%;
+       background-color: aquamarine;
+       gap: 40px;
+   }
+
+   .hero-text {
+       flex: 1;
+       font-weight: bold;
+       min-width: 300px;
+   }
+
+   .hero-text h1 {
+       color: darkgreen;
+       font-size: 30px solid;
+   }
+
+   .hero-text p {
+       color: #555;
+       margin: 15px 0;
+   }
+
+   .hero-img img{
+       height: 240px;
+       width: 340px;
+   }
+
+   .head2 .service {
+       text-align: center;
+       width: 100%;
+   }
+
+   .head2 .service h1 {
+       color: darkgreen;
+   }
+
+   .head2 .service p {
+       font-size: 20px;
+       margin-bottom: 0px;
+   }
+
+   .head2 {
+       display: flex;
+       flex-wrap: wrap;
+       justify-content: space-between;
+       padding: 80px;
+       gap: 30px;
+       text-align: center;
+
+   }
+
+   .box3 {
+       background-color: aquamarine;
+       border-radius: 12px;
+       box-shadow: 0 0 10px rgba(0, 0, 0, 0, 1);
+       width: 300px;
+       height: 250px;
+       padding: 20px;
+       justify-content: center;
+       text-align: center;
+   }
+
+   .box3 h2 {
+       color: #3c8c42;
+       margin-bottom: 10px;
+   }
+
+   .box3 p {
+       color: black;
+       font-size: 14px;
+   }

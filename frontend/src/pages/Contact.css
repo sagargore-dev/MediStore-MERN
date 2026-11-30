@@ -1,0 +1,36 @@
+.box4 {
+  min-height: 100vh;
+  background: rgb(218, 250, 239);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 40px 20px;
+  flex-wrap: wrap;
+  gap: 40px;
+}
+
+.head4 {
+  max-width: 400px;
+  flex: 1;
+  min-width: 260px;
+}
+
+.head4-text h2 {
+  font-size: 32px;
+  font-weight: 800;
+  margin-bottom: 16px;
+  color: #00695c;
+}
+
+.head4-text p {
+  font-size: 15px;
+  margin-bottom: 10px;
+  line-height: 1.7;
+  color: #444;
+}
+
+@media (max-width: 600px) {
+  .box4 { padding: 20px 12px; flex-direction: column; }
+  .head4-text h2 { font-size: 24px; }
+  .head4-text p { font-size: 14px; }
+}

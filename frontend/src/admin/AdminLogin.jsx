@@ -1,0 +1,60 @@
+import React, { useState } from "react";
+import { Box, Card, CardContent, Typography, TextField, Button } from "@mui/material";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
+import axios from "axios";
+import { swSuccess, swError } from "../utils/swal.jsx";
+import { useNavigate } from "react-router-dom";
+import { useAuth } from "../context/AuthContext.jsx";
+
+export default function AdminLogin() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [loading, setLoading] = useState(false);
+  const { login } = useAuth();
+  const navigate = useNavigate();
+
+  const handleAdminLogin = async () => {
+    if (!email || !password) { swError("Missing Fields", "Please enter your admin email and password."); return; }
+    setLoading(true);
+    try {
+      const res = await axios.post("http://localhost:5000/api/auth/admin-login", { email, password });
+      login(res.data.user, res.data.token);
+      await swSuccess("Admin Login Successful 🔐", `Welcome back, ${res.data.user.name}!`);
+      navigate("/admin/dashboard");
+    } catch (err) {
+      swError("Access Denied", err.response?.data?.message || "Invalid admin credentials. Please try again.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Box sx={{ minHeight: "100vh", background: "linear-gradient(135deg, #00695c 0%, #004d40 100%)",
+      display: "flex", justifyContent: "center", alignItems: "center" }}>
+      <Card sx={{ width: 380, borderRadius: 4, boxShadow: "0 8px 32px rgba(0,0,0,0.3)" }}>
+        <CardContent sx={{ p: 5 }}>
+          <Box sx={{ textAlign: "center", mb: 3 }}>
+            <AdminPanelSettingsIcon sx={{ fontSize: 56, color: "#00897b" }} />
+            <Typography variant="h5" fontWeight={800} sx={{ mt: 1 }}>Admin Panel</Typography>
+            <Typography variant="body2" color="text.secondary">MediStore Administration</Typography>
+          </Box>
+          <TextField label="Admin Email" fullWidth size="small" margin="normal"
+            value={email} onChange={(e) => setEmail(e.target.value)} />
+          <TextField label="Password" type="password" fullWidth size="small" margin="normal"
+            value={password} onChange={(e) => setPassword(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && handleAdminLogin()} />
+          <Button fullWidth variant="contained" size="large" onClick={handleAdminLogin}
+            disabled={loading}
+            sx={{ mt: 3, bgcolor: "#00897b", borderRadius: 2, py: 1.4,
+              fontWeight: 700, "&:hover": { bgcolor: "#004d40" } }}>
+            {loading ? "Signing in..." : "Sign In as Admin"}
+          </Button>
+          <Typography align="center" sx={{ mt: 2, fontSize: 13, color: "#aaa" }}>
+            User? <span style={{ color: "#00897b", cursor: "pointer" }}
+              onClick={() => navigate("/login")}>Login here</span>
+          </Typography>
+        </CardContent>
+      </Card>
+    </Box>
+  );
+}
