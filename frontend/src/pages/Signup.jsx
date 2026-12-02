@@ -88,7 +88,7 @@ const Signup = () => {
       const res = await axios.post(
         "http://localhost:5000/api/auth/signup",
         { name, email, password },
-        { timeout: 4000 }
+        { timeout: 10000 }
       );
       login(res.data.user, res.data.token);
       setMode("online");

@@ -15,12 +15,12 @@ const orderSchema = new mongoose.Schema(
     totalAmount: { type: Number, required: true },
     paymentMethod: {
       type: String,
-      enum: ["cod", "upi", "card", "netbanking"],
+      enum: ["cod", "upi", "card"],
       default: "cod",
     },
     paymentStatus: {
       type: String,
-      enum: ["pending", "paid", "failed"],
+      enum: ["pending", "paid", "failed", "refunded"],
       default: "pending",
     },
     orderStatus: {
@@ -36,6 +36,13 @@ const orderSchema = new mongoose.Schema(
       pincode: String,
     },
     transactionId: { type: String },
+    paymentRecord: { type: mongoose.Schema.Types.ObjectId, ref: "Payment" },
+    paymentDetails: {
+      upiId: String,
+      cardLast4: String,
+      cardNetwork: String,
+      failureReason: String,
+    },
   },
   { timestamps: true }
 );

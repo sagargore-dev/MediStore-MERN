@@ -14,11 +14,12 @@ import { useNavigate } from "react-router-dom";
 import { swLoginRequired } from "../utils/swal.jsx";
 
 export default function Cart() {
-  const { cart, updateQuantity, removeFromCart, cartTotal, user } = useAuth();
+  const { cart, updateQuantity, removeFromCart, cartTotal, user, token, logout, isValidJwt } = useAuth();
   const navigate = useNavigate();
 
   const handleProceed = () => {
-    if (!user) {
+    if (!user || !token || !isValidJwt(token)) {
+      if (user || token) logout();
       swLoginRequired(() => navigate("/login"));
       return;
     }

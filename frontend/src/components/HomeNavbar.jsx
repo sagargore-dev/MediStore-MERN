@@ -195,6 +195,8 @@ export default function HomeNavbar() {
                   position: "absolute", right: 0, top: "48px", width: 180, zIndex: 9999,
                   boxShadow: "0 4px 20px rgba(0,0,0,0.2)", borderRadius: 2
                 }}>
+                  <MenuItem onClick={() => { navigate("/profile"); setUserMenuOpen(false); }}
+                    sx={{ fontSize: 14 }}>👤 Edit Profile</MenuItem>
                   <MenuItem onClick={() => { navigate("/orders"); setUserMenuOpen(false); }}
                     sx={{ fontSize: 14 }}>📦 My Orders</MenuItem>
                   <MenuItem onClick={handleSwitchAccount} sx={{ fontSize: 14 }}>🔄 Switch Account</MenuItem>
@@ -263,6 +265,9 @@ export default function HomeNavbar() {
             </ListItem>
             {user ? (
               <>
+                <ListItem button component={Link} to="/profile" onClick={() => setDrawerOpen(false)}>
+                  <ListItemText primary="👤 Edit Profile" />
+                </ListItem>
                 <ListItem button component={Link} to="/orders" onClick={() => setDrawerOpen(false)}>
                   <ListItemText primary="📦 My Orders" />
                 </ListItem>

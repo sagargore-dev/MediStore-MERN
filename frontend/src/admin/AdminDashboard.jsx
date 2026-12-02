@@ -4,23 +4,26 @@ import {
   ListItemIcon, ListItemText, AppBar, Toolbar, IconButton,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Paper, Chip, Select, MenuItem, Button, CircularProgress,
-  Badge, Avatar, Divider
+  Avatar, Divider
 } from "@mui/material";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import PeopleIcon from "@mui/icons-material/People";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
+import PaymentIcon from "@mui/icons-material/Payment";
 import ContactMailIcon from "@mui/icons-material/ContactMail";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useNavigate } from "react-router-dom";
-import { swError, swDeleteConfirm } from "../utils/swal.jsx";
+import { swError, swDeleteConfirm, swSuccess } from "../utils/swal.jsx";
+import { API_BASE } from "../utils/api.jsx";
 
 const DRAWER_WIDTH = 240;
 
 const ORDER_STATUSES = ["placed", "confirmed", "processing", "shipped", "delivered", "cancelled"];
-const PAYMENT_STATUSES = ["pending", "paid", "failed"];
+const PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"];
+const GATEWAY_PAYMENT_STATUSES = ["pending", "success", "failed", "refunded"];
 const CONTACT_STATUSES = ["new", "read", "replied"];
 
 export default function AdminDashboard() {
@@ -30,6 +33,8 @@ export default function AdminDashboard() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [stats, setStats] = useState({});
   const [orders, setOrders] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [paymentSummary, setPaymentSummary] = useState({});
   const [contacts, setContacts] = useState([]);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
@@ -43,6 +48,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (tab === "orders") fetchOrders();
+    else if (tab === "payments") fetchPayments();
     else if (tab === "contacts") fetchContacts();
     else if (tab === "users") fetchUsers();
     else fetchStats();
@@ -50,7 +56,7 @@ export default function AdminDashboard() {
 
   const fetchStats = async () => {
     try {
-      const r = await axios.get("http://localhost:5000/api/admin/stats", authHeaders);
+      const r = await axios.get(`${API_BASE}/api/admin/stats`, authHeaders);
       setStats(r.data);
     } catch {}
   };
@@ -58,15 +64,24 @@ export default function AdminDashboard() {
   const fetchOrders = async () => {
     setLoading(true);
     try {
-      const r = await axios.get("http://localhost:5000/api/orders/admin/all", authHeaders);
+      const r = await axios.get(`${API_BASE}/api/orders/admin/all`, authHeaders);
       setOrders(r.data);
+    } catch {} finally { setLoading(false); }
+  };
+
+  const fetchPayments = async () => {
+    setLoading(true);
+    try {
+      const r = await axios.get(`${API_BASE}/api/payment/admin/all`, authHeaders);
+      setPayments(r.data.payments || []);
+      setPaymentSummary(r.data.summary || {});
     } catch {} finally { setLoading(false); }
   };
 
   const fetchContacts = async () => {
     setLoading(true);
     try {
-      const r = await axios.get("http://localhost:5000/api/contact/admin/all", authHeaders);
+      const r = await axios.get(`${API_BASE}/api/contact/admin/all`, authHeaders);
       setContacts(r.data);
     } catch {} finally { setLoading(false); }
   };
@@ -74,22 +89,36 @@ export default function AdminDashboard() {
   const fetchUsers = async () => {
     setLoading(true);
     try {
-      const r = await axios.get("http://localhost:5000/api/admin/users", authHeaders);
+      const r = await axios.get(`${API_BASE}/api/admin/users`, authHeaders);
       setUsers(r.data);
     } catch {} finally { setLoading(false); }
   };
 
   const updateOrderStatus = async (id, field, value) => {
     try {
-      await axios.put(`http://localhost:5000/api/orders/admin/${id}/status`,
+      await axios.put(`${API_BASE}/api/orders/admin/${id}/status`,
         { [field]: value }, authHeaders);
       setOrders((prev) => prev.map((o) => o._id === id ? { ...o, [field]: value } : o));
     } catch { swError("Update Failed", "Could not update order status. Please try again."); }
   };
 
+  const updatePaymentRecordStatus = async (id, status) => {
+    try {
+      await axios.put(
+        `${API_BASE}/api/payment/admin/${id}/status`,
+        { status },
+        authHeaders
+      );
+      await fetchPayments();
+      swSuccess("Payment Updated", `Payment marked as ${status.toUpperCase()}.`, 1600);
+    } catch {
+      swError("Update Failed", "Could not update payment status. Please try again.");
+    }
+  };
+
   const updateContactStatus = async (id, status) => {
     try {
-      await axios.put(`http://localhost:5000/api/contact/admin/${id}/status`,
+      await axios.put(`${API_BASE}/api/contact/admin/${id}/status`,
         { status }, authHeaders);
       setContacts((prev) => prev.map((c) => c._id === id ? { ...c, status } : c));
     } catch { swError("Update Failed", "Could not update contact status. Please try again."); }
@@ -99,7 +128,7 @@ export default function AdminDashboard() {
     const result = await swDeleteConfirm(`user "${userName}"`);
     if (!result.isConfirmed) return;
     try {
-      await axios.delete(`http://localhost:5000/api/admin/users/${id}`, authHeaders);
+      await axios.delete(`${API_BASE}/api/admin/users/${id}`, authHeaders);
       setUsers((prev) => prev.filter((u) => u._id !== id));
     } catch { swError("Delete Failed", "Could not delete user. Please try again."); }
   };
@@ -111,14 +140,15 @@ export default function AdminDashboard() {
   const navItems = [
     { id: "dashboard", label: "Dashboard", icon: <DashboardIcon /> },
     { id: "orders", label: "Orders", icon: <ShoppingCartIcon /> },
+    { id: "payments", label: "Payments", icon: <PaymentIcon /> },
     { id: "contacts", label: "Contact Forms", icon: <ContactMailIcon /> },
     { id: "users", label: "Users", icon: <PeopleIcon /> },
   ];
 
-  const STATUS_COLOR = { placed: "info", confirmed: "primary", processing: "warning",
-    shipped: "secondary", delivered: "success", cancelled: "error",
-    pending: "warning", paid: "success", failed: "error",
-    new: "error", read: "default", replied: "success" };
+  const STATUS_COLOR = {
+    initiated: "info", pending: "warning", success: "success", paid: "success",
+    failed: "error", refunded: "default"
+  };
 
   const drawer = (
     <Box sx={{ height: "100%", background: "#004d40", color: "white" }}>
@@ -183,6 +213,7 @@ export default function AdminDashboard() {
             </IconButton>
             <Typography variant="h6" fontWeight={700} sx={{ textTransform: "capitalize" }}>
               {tab === "dashboard" ? "📊 Dashboard" : tab === "orders" ? "📦 Orders" :
+               tab === "payments" ? "💳 Payments" :
                tab === "contacts" ? "📬 Contact Forms" : "👥 Users"}
             </Typography>
             <Box sx={{ flexGrow: 1 }} />
@@ -249,7 +280,7 @@ export default function AdminDashboard() {
                             </Select>
                           </TableCell>
                           <TableCell>
-                            <Select size="small" value={order.paymentStatus} sx={{ fontSize: 12, minWidth: 90 }}
+                            <Select size="small" value={order.paymentStatus} sx={{ fontSize: 12, minWidth: 95 }}
                               onChange={(e) => updateOrderStatus(order._id, "paymentStatus", e.target.value)}>
                               {PAYMENT_STATUSES.map((s) => <MenuItem key={s} value={s} sx={{ fontSize: 12 }}>{s}</MenuItem>)}
                             </Select>
@@ -262,6 +293,97 @@ export default function AdminDashboard() {
                       {orders.length === 0 && (
                         <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4, color: "#888" }}>
                           No orders found
+                        </TableCell></TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Box>
+          )}
+
+          {/* ---- Payments ---- */}
+          {tab === "payments" && (
+            <Box>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(5,1fr)" }, gap: 2, mb: 3 }}>
+                <StatCard label="Collected (₹)" value={paymentSummary.totalCollected ?? 0} color="#00897b" icon="💰" />
+                <StatCard label="Successful" value={paymentSummary.successCount ?? 0} color="#2e7d32" icon="✅" />
+                <StatCard label="Pending / Init" value={paymentSummary.pendingCount ?? 0} color="#ed6c02" icon="⏳" />
+                <StatCard label="Failed" value={paymentSummary.failedCount ?? 0} color="#d32f2f" icon="❌" />
+                <StatCard label="Refunded" value={paymentSummary.refundedCount ?? 0} color="#616161" icon="↩️" />
+              </Box>
+
+              {loading ? <CircularProgress sx={{ color: "#00897b", mt: 4 }} /> : (
+                <TableContainer component={Paper} sx={{ borderRadius: 3, overflowX: "auto" }}>
+                  <Table size="small">
+                    <TableHead sx={{ bgcolor: "#004d40" }}>
+                      <TableRow>
+                        {["Transaction ID", "Order", "Customer", "Method", "Details", "Amount", "Status", "Action", "Date"].map((h) => (
+                          <TableCell key={h} sx={{ color: "white", fontWeight: 700 }}>{h}</TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {payments.map((p) => (
+                        <TableRow key={p._id} hover>
+                          <TableCell sx={{ fontSize: 11 }}>
+                            <code>{p.transactionId}</code>
+                          </TableCell>
+                          <TableCell sx={{ fontSize: 11 }}>
+                            #{p.order?._id ? p.order._id.slice(-6).toUpperCase() : "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Typography sx={{ fontSize: 12, fontWeight: 600 }}>{p.user?.name}</Typography>
+                            <Typography sx={{ fontSize: 11, color: "#888" }}>{p.user?.email}</Typography>
+                          </TableCell>
+                          <TableCell>
+                            <Chip label={p.method.toUpperCase()} size="small" />
+                          </TableCell>
+                          <TableCell sx={{ fontSize: 11, maxWidth: 180 }}>
+                            {p.upiId && <span>{p.upiId}</span>}
+                            {p.cardLast4 && <span>{p.cardNetwork || "Card"} •••• {p.cardLast4}</span>}
+                            {p.method === "cod" && <span>Cash on Delivery</span>}
+                            {p.failureReason && (
+                              <Typography sx={{ fontSize: 11, color: "#c62828" }}>{p.failureReason}</Typography>
+                            )}
+                          </TableCell>
+                          <TableCell sx={{ fontWeight: 700, color: "#00695c" }}>₹{p.amount}</TableCell>
+                          <TableCell>
+                            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                              <Chip label={p.status} color={STATUS_COLOR[p.status] || "default"} size="small" />
+                              <Select
+                                size="small"
+                                value={GATEWAY_PAYMENT_STATUSES.includes(p.status) ? p.status : "pending"}
+                                sx={{ fontSize: 12, minWidth: 95 }}
+                                onChange={(e) => updatePaymentRecordStatus(p._id, e.target.value)}
+                              >
+                                {GATEWAY_PAYMENT_STATUSES.map((s) => (
+                                  <MenuItem key={s} value={s} sx={{ fontSize: 12 }}>{s}</MenuItem>
+                                ))}
+                              </Select>
+                            </Box>
+                          </TableCell>
+                          <TableCell>
+                            {p.status === "success" && (
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="warning"
+                                sx={{ fontSize: 11 }}
+                                onClick={() => updatePaymentRecordStatus(p._id, "refunded")}
+                              >
+                                Refund
+                              </Button>
+                            )}
+                          </TableCell>
+                          <TableCell sx={{ fontSize: 11 }}>
+                            {new Date(p.createdAt).toLocaleDateString("en-IN")}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                      {payments.length === 0 && (
+                        <TableRow><TableCell colSpan={9} align="center" sx={{ py: 4, color: "#888" }}>
+                          No payment records found
                         </TableCell></TableRow>
                       )}
                     </TableBody>

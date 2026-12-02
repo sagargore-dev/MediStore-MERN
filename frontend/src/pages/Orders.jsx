@@ -74,7 +74,16 @@ export default function Orders() {
                   <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
                     <Chip label={order.orderStatus.toUpperCase()} color={STATUS_COLORS[order.orderStatus]} size="small" sx={{ fontWeight: 700 }} />
                     <Chip label={`Payment: ${order.paymentStatus}`}
-                      color={order.paymentStatus === "paid" ? "success" : "default"} size="small" />
+                      color={
+                        order.paymentStatus === "paid"
+                          ? "success"
+                          : order.paymentStatus === "failed"
+                            ? "error"
+                            : order.paymentStatus === "refunded"
+                              ? "warning"
+                              : "default"
+                      }
+                      size="small" />
                   </Box>
                 </Box>
 
@@ -114,7 +123,19 @@ export default function Orders() {
                   <Box>
                     <Typography sx={{ fontSize: 13, color: "#555" }}>
                       Payment: <b>{order.paymentMethod.toUpperCase()}</b>
+                      {order.paymentDetails?.upiId && ` (${order.paymentDetails.upiId})`}
+                      {order.paymentDetails?.cardLast4 && ` (${order.paymentDetails.cardNetwork || "Card"} •••• ${order.paymentDetails.cardLast4})`}
                     </Typography>
+                    {order.transactionId && (
+                      <Typography sx={{ fontSize: 12, color: "#666" }}>
+                        Transaction ID: <code>{order.transactionId}</code>
+                      </Typography>
+                    )}
+                    {order.paymentDetails?.failureReason && (
+                      <Typography sx={{ fontSize: 12, color: "#c62828" }}>
+                        Reason: {order.paymentDetails.failureReason}
+                      </Typography>
+                    )}
                     <Typography sx={{ fontSize: 13, color: "#555" }}>
                       Ship to: {order.shippingAddress?.city}, {order.shippingAddress?.pincode}
                     </Typography>

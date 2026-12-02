@@ -105,7 +105,16 @@ router.post("/login", async (req, res) => {
     res.json({
       message: "Login successful",
       token,
-      user: { id: user._id, name: user.name, email: user.email, role: user.role },
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone || "",
+        address: user.address || "",
+        city: user.city || "",
+        pincode: user.pincode || "",
+      },
     });
   } catch (err) {
     res.status(500).json({ message: "Server error", error: err.message });
@@ -171,7 +180,111 @@ router.post("/admin-login", async (req, res) => {
  */
 router.get("/me", protect, async (req, res) => {
   const user = await User.findById(req.user.id).select("-password");
-  res.json(user);
+  if (!user) return res.status(404).json({ message: "User not found" });
+  res.json({
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    phone: user.phone || "",
+    address: user.address || "",
+    city: user.city || "",
+    pincode: user.pincode || "",
+  });
+});
+
+/**
+ * @swagger
+ * /api/auth/profile:
+ *   put:
+ *     summary: Update current user's profile and optionally change password
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             required: [name]
+ *             properties:
+ *               name:
+ *                 type: string
+ *               phone:
+ *                 type: string
+ *               address:
+ *                 type: string
+ *               city:
+ *                 type: string
+ *               pincode:
+ *                 type: string
+ *               currentPassword:
+ *                 type: string
+ *               newPassword:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Profile updated
+ *       400:
+ *         description: Validation error or wrong current password
+ */
+router.put("/profile", protect, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) return res.status(404).json({ message: "User not found" });
+
+    const name = String(req.body.name || "").trim();
+    if (!name) {
+      return res.status(400).json({ message: "Name is required" });
+    }
+
+    user.name = name;
+    if (req.body.phone !== undefined) user.phone = String(req.body.phone).trim();
+    if (req.body.address !== undefined) user.address = String(req.body.address).trim();
+    if (req.body.city !== undefined) user.city = String(req.body.city).trim();
+    if (req.body.pincode !== undefined) user.pincode = String(req.body.pincode).trim();
+
+    const { currentPassword, newPassword } = req.body;
+    if (newPassword) {
+      if (String(newPassword).length < 6) {
+        return res.status(400).json({ message: "New password must be at least 6 characters" });
+      }
+      if (!currentPassword) {
+        return res.status(400).json({ message: "Current password is required to set a new password" });
+      }
+      const match = await bcrypt.compare(currentPassword, user.password);
+      if (!match) {
+        return res.status(400).json({ message: "Current password is incorrect" });
+      }
+      user.password = await bcrypt.hash(newPassword, 10);
+    }
+
+    await user.save();
+
+    const token = jwt.sign(
+      { id: user._id, name: user.name, email: user.email, role: user.role },
+      process.env.JWT_SECRET,
+      { expiresIn: user.role === "admin" ? "1d" : "7d" }
+    );
+
+    res.json({
+      message: "Profile updated successfully",
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone || "",
+        address: user.address || "",
+        city: user.city || "",
+        pincode: user.pincode || "",
+      },
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to update profile", error: err.message });
+  }
 });
 
 module.exports = router;

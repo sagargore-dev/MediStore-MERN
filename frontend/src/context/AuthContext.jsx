@@ -1,7 +1,28 @@
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import axios from "axios";
+import { API_BASE } from "../utils/api.jsx";
 
 const AuthContext = createContext();
+
+/**
+ * Checks that a token is a structurally valid 3-part JWT and not expired.
+ */
+export const isValidJwt = (tok) => {
+  if (!tok || typeof tok !== "string") return false;
+  const parts = tok.split(".");
+  if (parts.length !== 3) return false;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+    const payload = JSON.parse(atob(padded));
+    if (payload.exp && payload.exp * 1000 <= Date.now()) {
+      return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(() => {
@@ -19,7 +40,7 @@ export const AuthProvider = ({ children }) => {
     localStorage.setItem("medistore_cart", JSON.stringify(cart));
   }, [cart]);
 
-  const login = (userData, authToken) => {
+  const login = useCallback((userData, authToken) => {
     setUser(userData);
     setToken(authToken);
     localStorage.setItem("medistore_user", JSON.stringify(userData));
@@ -27,15 +48,45 @@ export const AuthProvider = ({ children }) => {
     if (userData.role === "admin") {
       localStorage.setItem("medistore_admin_token", authToken);
     }
-  };
+  }, []);
 
-  const logout = () => {
+  const logout = useCallback(() => {
     setUser(null);
     setToken(null);
     localStorage.removeItem("medistore_user");
     localStorage.removeItem("medistore_token");
     localStorage.removeItem("medistore_admin_token");
-  };
+  }, []);
+
+  // Validate stored token against backend on startup / token change
+  useEffect(() => {
+    if (!token) return;
+    if (!isValidJwt(token)) {
+      logout();
+      return;
+    }
+
+    let cancelled = false;
+    axios
+      .get(`${API_BASE}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        if (!cancelled && res.data) {
+          setUser(res.data);
+          localStorage.setItem("medistore_user", JSON.stringify(res.data));
+        }
+      })
+      .catch((err) => {
+        if (!cancelled && err.response?.status === 401) {
+          logout();
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [token, logout]);
 
   // Cart operations
   const addToCart = (product) => {
@@ -59,12 +110,12 @@ export const AuthProvider = ({ children }) => {
     setCart((prev) => prev.map((i) => (i.productId === productId ? { ...i, quantity: qty } : i)));
   };
 
-  const clearCart = () => setCart([]);
+  const clearCart = useCallback(() => setCart([]), []);
 
   const cartTotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
 
-  const authAxios = axios.create({ baseURL: "http://localhost:5000" });
+  const authAxios = axios.create({ baseURL: API_BASE });
   authAxios.interceptors.request.use((config) => {
     if (token) config.headers.Authorization = `Bearer ${token}`;
     return config;
@@ -73,7 +124,7 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider
       value={{
-        user, token, login, logout,
+        user, token, login, logout, isValidJwt,
         cart, addToCart, removeFromCart, updateQuantity, clearCart,
         cartTotal, cartCount, authAxios,
       }}

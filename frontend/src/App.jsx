@@ -8,7 +8,9 @@ import Services from "./pages/Services.jsx";
 import Contact from "./pages/Contact.jsx";
 import Cart from "./pages/Cart.jsx";
 import Payment from "./pages/Payment.jsx";
+import PaymentStatus from "./pages/PaymentStatus.jsx";
 import Orders from "./pages/Orders.jsx";
+import Profile from "./pages/Profile.jsx";
 import AdminLogin from "./admin/AdminLogin.jsx";
 import AdminDashboard from "./admin/AdminDashboard.jsx";
 
@@ -28,7 +30,9 @@ function App() {
           {/* Shop */}
           <Route path="/cart" element={<Cart />} />
           <Route path="/payment" element={<Payment />} />
+          <Route path="/payment/status" element={<PaymentStatus />} />
           <Route path="/orders" element={<Orders />} />
+          <Route path="/profile" element={<Profile />} />
 
           {/* Admin */}
           <Route path="/admin/login" element={<AdminLogin />} />

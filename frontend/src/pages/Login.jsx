@@ -66,7 +66,7 @@ function Login() {
       const res = await axios.post(
         "http://localhost:5000/api/auth/login",
         { email, password },
-        { timeout: 4000 }
+        { timeout: 10000 }
       );
       login(res.data.user, res.data.token);
       await swSuccess(

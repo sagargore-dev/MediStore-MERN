@@ -61,11 +61,12 @@ The application supports two primary user roles:
 - Remove products from cart.
 - Persistent cart using localStorage.
 - Multi-step checkout experience.
-- Multiple payment options:
+- Multiple payment options via MediStore Custom Mock Payment Gateway (no PAN, bank account, or KYC required):
+  - UPI Payment simulation (custom/quick test UPI IDs)
+  - Debit/Credit Card simulation (Visa, Mastercard, RuPay test cards)
+  - Payment success & failure simulation
+  - MongoDB payment records & order confirmation
   - Cash on Delivery (COD)
-  - UPI
-  - Credit/Debit Card
-  - Net Banking
 - Order history and order status tracking.
 - User registration and login.
 - Dynamic navigation based on authentication status.
@@ -135,11 +136,13 @@ MediStore-MERN/
 │   ├── models/
 │   │   ├── User.js
 │   │   ├── Order.js
+│   │   ├── Payment.js
 │   │   └── Contact.js
 │   │
 │   ├── routes/
 │   │   ├── auth.js
 │   │   ├── orders.js
+│   │   ├── payment.js
 │   │   ├── contact.js
 │   │   └── admin.js
 │   │
@@ -163,6 +166,7 @@ MediStore-MERN/
 │       │   ├── Home.jsx
 │       │   ├── Cart.jsx
 │       │   ├── Payment.jsx
+│       │   ├── PaymentStatus.jsx
 │       │   ├── Orders.jsx
 │       │   ├── Login.jsx
 │       │   ├── Signup.jsx
@@ -218,6 +222,7 @@ Create a `.env` file inside the `backend` directory.
 PORT=5000
 MONGO_URI=mongodb://127.0.0.1:27017/medistore
 JWT_SECRET=replace_with_a_strong_random_secret
+ADMIN_SECRET=replace_with_an_admin_secret
 ```
 
 For MongoDB Atlas, use your Atlas connection string instead.
@@ -344,10 +349,20 @@ Available documentation features:
 
 | Method | Endpoint | Description |
 |---|---|---|
-| POST | `/api/orders` | Place a new order |
+| POST | `/api/orders` | Place a new Cash on Delivery order |
 | GET | `/api/orders/my` | Retrieve customer orders |
 | GET | `/api/orders/admin/all` | Retrieve all orders |
 | PUT | `/api/orders/admin/:id/status` | Update order status |
+
+### Payment APIs (Custom Mock Gateway)
+
+| Method | Endpoint | Description |
+|---|---|---|
+| POST | `/api/payment/initiate` | Initiate mock UPI/Card payment & create pending Order/Payment |
+| POST | `/api/payment/process` | Simulate payment success or failure & update MongoDB |
+| GET | `/api/payment/my` | Retrieve current user's payment records |
+| GET | `/api/payment/admin/all` | Admin - Retrieve all payments & summary stats |
+| PUT | `/api/payment/admin/:id/status` | Admin - Update payment status / issue mock refund |
 
 ### Contact APIs
 
@@ -457,7 +472,7 @@ The project implements several authentication and security mechanisms:
 
 Potential improvements for future versions:
 
-- [ ] Real payment gateway integration (Razorpay / Stripe).
+- [x] Custom Mock Payment Gateway with MongoDB records & Admin payment management.
 - [ ] Product management dashboard.
 - [ ] Product reviews and ratings.
 - [ ] Wishlist functionality.
