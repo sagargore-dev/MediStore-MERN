@@ -37,7 +37,7 @@ const Contact = () => {
             <p>We'd love to hear from you! Reach out to us using the details below:</p>
             <p>📍 <strong>Address:</strong> Ahilyanagar, India</p>
             <p>📞 <strong>Phone:</strong> +91 8380902376</p>
-            <p>✉ <strong>Email:</strong> support@medistore.com</p>
+            <p>✉ <strong>Email:</strong> sagargore7200@gmail.com</p>
           </div>
         </div>
         <Box sx={{ justifyContent: "center", alignItems: "center" }}>

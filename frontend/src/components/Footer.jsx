@@ -41,7 +41,7 @@ const Footer = () => {
         {/* Contact */}
         <div className="footer-section">
           <h3>Contact</h3>
-          <p>📧 support@medistore.com</p>
+          <p>📧 sagargore7200@gmail.com</p>
           <p>📞 +91 8380902376</p>
           <p>📍 Ahilyanagar, India</p>
         </div>

@@ -22,7 +22,7 @@ const swaggerOptions = {
       version: "1.0.0",
       description:
         "MediStore MERN Stack API — Manage authentication, orders, contacts, and admin panel",
-      contact: { name: "MediStore Support", email: "support@medistore.com" },
+      contact: { name: "MediStore Support", email: "sagargore7200@gmail.com" },
     },
     servers: [{ url: "http://localhost:5000", description: "Development server" }],
     components: {
