@@ -1,18 +1,37 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from "react";
 import axios from "axios";
 import { API_BASE } from "../utils/api.jsx";
 
 const AuthContext = createContext();
 
 /**
- * Checks that a token is a structurally valid 3-part JWT and not expired.
+ * Checks that a token has valid 3-part JWT structure (rejects fake/offline base64 tokens).
  */
-export const isValidJwt = (tok) => {
+export const hasJwtFormat = (tok) => {
   if (!tok || typeof tok !== "string") return false;
   const parts = tok.split(".");
-  if (parts.length !== 3) return false;
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
   try {
-    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const decodePart = (segment) => {
+      const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+      const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+      return JSON.parse(atob(padded));
+    };
+    const header = decodePart(parts[0]);
+    const payload = decodePart(parts[1]);
+    return Boolean(header && typeof header === "object" && payload && typeof payload === "object");
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Checks JWT structure and client-side expiration when exp is present.
+ */
+export const isValidJwt = (tok) => {
+  if (!hasJwtFormat(tok)) return false;
+  try {
+    const base64 = tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
     const payload = JSON.parse(atob(padded));
     if (payload.exp && payload.exp * 1000 <= Date.now()) {
@@ -37,7 +56,7 @@ function readStoredJson(key, fallback) {
 export const AuthProvider = ({ children }) => {
   const [token, setToken] = useState(() => {
     const stored = localStorage.getItem("medistore_token");
-    if (stored && isValidJwt(stored)) {
+    if (stored && hasJwtFormat(stored)) {
       return stored;
     }
     if (stored) {
@@ -50,13 +69,21 @@ export const AuthProvider = ({ children }) => {
 
   const [user, setUser] = useState(() => {
     const storedToken = localStorage.getItem("medistore_token");
-    if (!storedToken || !isValidJwt(storedToken)) {
+    if (!storedToken || !hasJwtFormat(storedToken)) {
       return null;
     }
-    return readStoredJson("medistore_user", null);
+    const storedUser = readStoredJson("medistore_user", null);
+    if (!storedUser) {
+      localStorage.removeItem("medistore_token");
+      localStorage.removeItem("medistore_admin_token");
+      return null;
+    }
+    return storedUser;
   });
 
   const [cart, setCart] = useState(() => readStoredJson("medistore_cart", []));
+  // Track the token already verified in this session to avoid redundant /api/auth/me calls
+  const lastVerifiedTokenRef = useRef(null);
 
   // Persist cart
   useEffect(() => {
@@ -64,14 +91,19 @@ export const AuthProvider = ({ children }) => {
   }, [cart]);
 
   const login = useCallback((userData, authToken) => {
-    if (!userData || !isValidJwt(authToken)) {
+    if (!userData || !(userData.id || userData._id) || !hasJwtFormat(authToken)) {
       return false;
     }
-    setUser(userData);
+    const normalizedUser = {
+      ...userData,
+      id: userData.id || userData._id,
+    };
+    lastVerifiedTokenRef.current = authToken;
+    setUser(normalizedUser);
     setToken(authToken);
-    localStorage.setItem("medistore_user", JSON.stringify(userData));
+    localStorage.setItem("medistore_user", JSON.stringify(normalizedUser));
     localStorage.setItem("medistore_token", authToken);
-    if (userData.role === "admin") {
+    if (normalizedUser.role === "admin") {
       localStorage.setItem("medistore_admin_token", authToken);
     } else {
       localStorage.removeItem("medistore_admin_token");
@@ -80,6 +112,7 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(() => {
+    lastVerifiedTokenRef.current = null;
     setUser(null);
     setToken(null);
     localStorage.removeItem("medistore_user");
@@ -87,11 +120,14 @@ export const AuthProvider = ({ children }) => {
     localStorage.removeItem("medistore_admin_token");
   }, []);
 
-  // Validate stored token against backend on startup / token change
+  // Validate restored token against backend on initial mount / page refresh
   useEffect(() => {
     if (!token) return;
-    if (!isValidJwt(token)) {
+    if (!hasJwtFormat(token)) {
       logout();
+      return;
+    }
+    if (lastVerifiedTokenRef.current === token) {
       return;
     }
 
@@ -102,11 +138,13 @@ export const AuthProvider = ({ children }) => {
         timeout: 15000,
       })
       .then((res) => {
-        if (!cancelled && res.data && (res.data.id || res.data._id)) {
+        const rawUser = res.data?.user || res.data;
+        if (!cancelled && rawUser && (rawUser.id || rawUser._id)) {
           const normalizedUser = {
-            ...res.data,
-            id: res.data.id || res.data._id,
+            ...rawUser,
+            id: rawUser.id || rawUser._id,
           };
+          lastVerifiedTokenRef.current = token;
           setUser(normalizedUser);
           localStorage.setItem("medistore_user", JSON.stringify(normalizedUser));
         }
@@ -149,6 +187,7 @@ export const AuthProvider = ({ children }) => {
 
   const cartTotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
+  const isAuthenticated = Boolean(user && token && hasJwtFormat(token));
 
   const authAxios = useMemo(() => {
     const instance = axios.create({ baseURL: API_BASE });
@@ -173,7 +212,7 @@ export const AuthProvider = ({ children }) => {
   return (
     <AuthContext.Provider
       value={{
-        user, token, login, logout, isValidJwt,
+        user, token, isAuthenticated, login, logout, isValidJwt, hasJwtFormat,
         cart, addToCart, removeFromCart, updateQuantity, clearCart,
         cartTotal, cartCount, authAxios,
       }}

@@ -18,7 +18,7 @@ function Login() {
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { login, isValidJwt } = useAuth();
+  const { login, hasJwtFormat } = useAuth();
 
   const HandleLogin = async () => {
     const trimmedEmail = email.trim().toLowerCase();
@@ -33,13 +33,14 @@ function Login() {
         { email: trimmedEmail, password },
         { timeout: 30000 }
       );
-      if (!res.data?.user || !isValidJwt(res.data?.token)) {
+      const userData = res.data?.user;
+      const authToken = res.data?.token;
+      if (!userData || !(userData.id || userData._id) || !hasJwtFormat(authToken) || !login(userData, authToken)) {
         swError("Login Failed", "Received an invalid authentication response from the server.");
         return;
       }
-      login(res.data.user, res.data.token);
       await swSuccess(
-        `Welcome back, ${res.data.user.name}! 👋`,
+        `Welcome back, ${userData.name}! 👋`,
         "Login successful. Redirecting you home…"
       );
       navigate("/");

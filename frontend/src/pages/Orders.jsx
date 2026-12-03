@@ -22,13 +22,13 @@ const STATUS_COLORS = {
 };
 
 export default function Orders() {
-  const { user, token, logout, isValidJwt } = useAuth();
+  const { user, token, logout, hasJwtFormat } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user || !token || !isValidJwt(token)) {
+    if (!user || !token || !hasJwtFormat(token)) {
       if (user || token) logout();
       navigate("/login");
       return;
@@ -44,7 +44,7 @@ export default function Orders() {
         }
       })
       .finally(() => setLoading(false));
-  }, [user, token, logout, isValidJwt, navigate]);
+  }, [user, token, logout, hasJwtFormat, navigate]);
 
   const formatDate = (d) =>
     new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });

@@ -11,7 +11,7 @@ export default function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const { login, isValidJwt } = useAuth();
+  const { login, hasJwtFormat } = useAuth();
   const navigate = useNavigate();
 
   const handleAdminLogin = async () => {
@@ -24,12 +24,13 @@ export default function AdminLogin() {
         { email: trimmedEmail, password },
         { timeout: 30000 }
       );
-      if (!res.data?.user || !isValidJwt(res.data?.token)) {
+      const userData = res.data?.user;
+      const authToken = res.data?.token;
+      if (!userData || !(userData.id || userData._id) || !hasJwtFormat(authToken) || !login(userData, authToken)) {
         swError("Access Denied", "Received an invalid authentication response from the server.");
         return;
       }
-      login(res.data.user, res.data.token);
-      await swSuccess("Admin Login Successful 🔐", `Welcome back, ${res.data.user.name}!`);
+      await swSuccess("Admin Login Successful 🔐", `Welcome back, ${userData.name}!`);
       navigate(`${ADMIN_BASE_PATH}/dashboard`);
     } catch (err) {
       swError("Access Denied", err.response?.data?.message || (!err.response ? "Server is unavailable or waking up. Please try again." : "Invalid admin credentials. Please try again."));

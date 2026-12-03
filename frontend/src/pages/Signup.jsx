@@ -12,7 +12,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 
 const Signup = () => {
   const navigate = useNavigate();
-  const { login, isValidJwt } = useAuth();
+  const { login, hasJwtFormat } = useAuth();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -50,13 +50,14 @@ const Signup = () => {
         { name: trimmedName, email: trimmedEmail, password },
         { timeout: 30000 }
       );
-      if (!res.data?.user || !isValidJwt(res.data?.token)) {
+      const userData = res.data?.user;
+      const authToken = res.data?.token;
+      if (!userData || !(userData.id || userData._id) || !hasJwtFormat(authToken) || !login(userData, authToken)) {
         swError("Signup Failed", "Received an invalid authentication response from the server.");
         return;
       }
-      login(res.data.user, res.data.token);
       await swSuccess(
-        `Welcome to MediStore, ${res.data.user.name}! 🎉`,
+        `Welcome to MediStore, ${userData.name}! 🎉`,
         "Your account has been created successfully."
       );
       navigate("/");

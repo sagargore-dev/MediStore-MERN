@@ -12,7 +12,7 @@ import { API_BASE } from "../utils/api.jsx";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 
 export default function Profile() {
-  const { user, token, login, logout, isValidJwt } = useAuth();
+  const { user, token, login, logout, hasJwtFormat } = useAuth();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
 
@@ -66,7 +66,7 @@ export default function Profile() {
       }
     }
 
-    if (!isValidJwt(token)) {
+    if (!hasJwtFormat(token)) {
       logout();
       navigate("/login");
       return;

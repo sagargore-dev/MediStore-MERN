@@ -41,7 +41,7 @@ function detectCardNetwork(num) {
 }
 
 export default function Payment() {
-  const { cart, cartTotal, clearCart, token, user, logout, isValidJwt } = useAuth();
+  const { cart, cartTotal, clearCart, token, user, logout, hasJwtFormat } = useAuth();
   const navigate = useNavigate();
   const [activeStep, setActiveStep] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -65,7 +65,7 @@ export default function Payment() {
   const [simulating, setSimulating] = useState(false);
 
   const ensureValidSession = () => {
-    if (!user || !token || !isValidJwt(token)) {
+    if (!user || !token || !hasJwtFormat(token)) {
       if (user || token) logout();
       swError(
         "Session Expired",

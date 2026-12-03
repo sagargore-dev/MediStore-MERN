@@ -15,7 +15,7 @@ import { ALL_PRODUCTS } from "../data/Products.js";
 export { ALL_PRODUCTS };
 
 export default function HomeNavbar() {
-  const { user, logout, cartCount } = useAuth();
+  const { user, isAuthenticated, logout, cartCount } = useAuth();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
@@ -169,7 +169,7 @@ export default function HomeNavbar() {
           </IconButton>
 
           {/* Dynamic Login / User Button */}
-          {user ? (
+          {isAuthenticated ? (
             <Box ref={userMenuRef} sx={{ position: "relative" }}>
               <Button
                 onClick={() => setUserMenuOpen((v) => !v)}
@@ -263,7 +263,7 @@ export default function HomeNavbar() {
             <ListItem button component={Link} to="/cart" onClick={() => setDrawerOpen(false)}>
               <ListItemText primary={`🛒 Cart (${cartCount})`} />
             </ListItem>
-            {user ? (
+            {isAuthenticated ? (
               <>
                 <ListItem button component={Link} to="/profile" onClick={() => setDrawerOpen(false)}>
                   <ListItemText primary="👤 Edit Profile" />
