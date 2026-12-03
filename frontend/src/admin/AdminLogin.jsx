@@ -5,6 +5,7 @@ import axios from "axios";
 import { swSuccess, swError } from "../utils/swal.jsx";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
+import { API_BASE, ADMIN_BASE_PATH } from "../utils/api.jsx";
 
 export default function AdminLogin() {
   const [email, setEmail] = useState("");
@@ -17,10 +18,10 @@ export default function AdminLogin() {
     if (!email || !password) { swError("Missing Fields", "Please enter your admin email and password."); return; }
     setLoading(true);
     try {
-      const res = await axios.post("http://localhost:5000/api/auth/admin-login", { email, password });
+      const res = await axios.post(`${API_BASE}/api/auth/admin-login`, { email, password });
       login(res.data.user, res.data.token);
       await swSuccess("Admin Login Successful 🔐", `Welcome back, ${res.data.user.name}!`);
-      navigate("/admin/dashboard");
+      navigate(`${ADMIN_BASE_PATH}/dashboard`);
     } catch (err) {
       swError("Access Denied", err.response?.data?.message || "Invalid admin credentials. Please try again.");
     } finally {

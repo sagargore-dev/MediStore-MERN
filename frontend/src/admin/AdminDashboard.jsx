@@ -17,7 +17,7 @@ import axios from "axios";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useNavigate } from "react-router-dom";
 import { swError, swDeleteConfirm, swSuccess } from "../utils/swal.jsx";
-import { API_BASE } from "../utils/api.jsx";
+import { API_BASE, ADMIN_BASE_PATH } from "../utils/api.jsx";
 
 const DRAWER_WIDTH = 240;
 
@@ -42,7 +42,7 @@ export default function AdminDashboard() {
   const authHeaders = { headers: { Authorization: `Bearer ${token}` } };
 
   useEffect(() => {
-    if (!user || user.role !== "admin") { navigate("/admin/login"); return; }
+    if (!user || user.role !== "admin") { navigate(`${ADMIN_BASE_PATH}/login`); return; }
     fetchStats();
   }, [user]);
 

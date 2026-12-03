@@ -1,5 +1,7 @@
+
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
+
 const express = require("express");
 const mongoose = require("mongoose");
 const cors = require("cors");
@@ -7,15 +9,57 @@ const swaggerJsdoc = require("swagger-jsdoc");
 const swaggerUi = require("swagger-ui-express");
 
 const app = express();
-mongoose.connect(process.env.MONGO_URI)
-  .then(() => console.log("MongoDB Atlas Connected"))
-  .catch(err => console.error("MongoDB Error:", err));
-// Middleware
-app.use(cors({ origin: "http://localhost:3000", credentials: true }));
+
+// ===============================
+// CORS CONFIGURATION
+// ===============================
+
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:5173",
+  "http://127.0.0.1:3000",
+  "http://127.0.0.1:5173",
+  "http://localhost:5000",
+  "http://127.0.0.1:5000",
+
+  ...(process.env.FRONTEND_URL || "")
+    .split(",")
+    .map((url) => url.trim().replace(/\/$/, ""))
+    .filter(Boolean),
+];
+
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests without an Origin header (e.g. local tools)
+      if (!origin) {
+        return callback(null, true);
+      }
+
+      const normalizedOrigin = origin.replace(/\/$/, "");
+
+      if (allowedOrigins.includes(normalizedOrigin)) {
+        return callback(null, true);
+      }
+
+      console.warn("Blocked CORS origin:", origin);
+      return callback(new Error("Not allowed by CORS"));
+    },
+    credentials: true,
+  })
+);
+
+// ===============================
+// BODY PARSER
+// ===============================
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Swagger Configuration
+// ===============================
+// SWAGGER CONFIGURATION
+// ===============================
+
 const swaggerOptions = {
   definition: {
     openapi: "3.0.0",
@@ -23,10 +67,18 @@ const swaggerOptions = {
       title: "MediStore API",
       version: "1.0.0",
       description:
-        "MediStore MERN Stack API — Manage authentication, orders, contacts, and admin panel",
-      contact: { name: "MediStore Support", email: "sagargore7200@gmail.com" },
+        "MediStore MERN Stack API - Manage authentication, orders, contacts, and admin panel",
+      contact: {
+        name: "MediStore Support",
+        email: "sagargore7200@gmail.com",
+      },
     },
-    servers: [{ url: "http://localhost:5000", description: "Development server" }],
+    servers: [
+      {
+        url: process.env.API_URL || "http://localhost:5000",
+        description: "MediStore API Server",
+      },
+    ],
     components: {
       securitySchemes: {
         bearerAuth: {
@@ -38,16 +90,24 @@ const swaggerOptions = {
     },
     security: [{ bearerAuth: [] }],
   },
-  apis: ["./routes/*.js"],
+  apis: [path.join(__dirname, "routes/*.js")],
 };
 
 const swaggerSpec = swaggerJsdoc(swaggerOptions);
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec, {
-  customCss: ".swagger-ui .topbar { background-color: #00bfa5; }",
-  customSiteTitle: "MediStore API Docs",
-}));
 
-// Routes
+app.use(
+  "/api-docs",
+  swaggerUi.serve,
+  swaggerUi.setup(swaggerSpec, {
+    customCss: ".swagger-ui .topbar { background-color: #00bfa5; }",
+    customSiteTitle: "MediStore API Docs",
+  })
+);
+
+// ===============================
+// API ROUTES
+// ===============================
+
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/orders", require("./routes/orders"));
 app.use("/api/payment", require("./routes/payment"));
@@ -55,18 +115,75 @@ app.use("/api/contact", require("./routes/contact"));
 app.use("/api/reviews", require("./routes/reviews"));
 app.use("/api/admin", require("./routes/admin"));
 
-// Health check
+// ===============================
+// HEALTH CHECK
+// ===============================
+
 app.get("/", (req, res) => {
-  res.json({ message: "MediStore API running", docs: "http://localhost:5000/api-docs" });
+  res.status(200).json({
+    success: true,
+    message: "MediStore API running",
+    database:
+      mongoose.connection.readyState === 1 ? "Connected" : "Disconnected",
+    docs: "/api-docs",
+  });
 });
 
-// MongoDB connection & server start
+// ===============================
+// 404 HANDLER
+// ===============================
+
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "API endpoint not found",
+  });
+});
+
+// ===============================
+// ERROR HANDLER
+// ===============================
+
+app.use((err, req, res, next) => {
+  console.error("API Error:", err.message);
+
+  if (err.message === "Not allowed by CORS") {
+    return res.status(403).json({
+      success: false,
+      message: "Origin not allowed by CORS",
+    });
+  }
+
+  res.status(500).json({
+    success: false,
+    message: "Internal server error",
+  });
+});
+
+// ===============================
+// DATABASE & SERVER START
+// ===============================
+
 const PORT = process.env.PORT || 5000;
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("✅ MongoDB connected");
-    app.listen(PORT, () => console.log(`🚀 Server running on http://localhost:${PORT}`));
-    console.log(`📚 Swagger docs at http://localhost:${PORT}/api-docs`);
-  })
-  .catch((err) => console.error("❌ MongoDB connection failed:", err.message));
+
+async function startServer() {
+  try {
+    if (!process.env.MONGO_URI) {
+      throw new Error("MONGO_URI is missing in environment variables");
+    }
+
+    await mongoose.connect(process.env.MONGO_URI);
+
+    console.log("MongoDB Atlas Connected");
+
+    app.listen(PORT, "0.0.0.0", () => {
+      console.log(`MediStore API running on port ${PORT}`);
+      console.log(`Swagger Docs: http://localhost:${PORT}/api-docs`);
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error.message);
+    process.exit(1);
+  }
+}
+
+startServer();

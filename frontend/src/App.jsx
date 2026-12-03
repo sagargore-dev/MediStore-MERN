@@ -13,6 +13,7 @@ import Orders from "./pages/Orders.jsx";
 import Profile from "./pages/Profile.jsx";
 import AdminLogin from "./admin/AdminLogin.jsx";
 import AdminDashboard from "./admin/AdminDashboard.jsx";
+import { ADMIN_BASE_PATH } from "./utils/api.jsx";
 
 function App() {
   return (
@@ -34,9 +35,10 @@ function App() {
           <Route path="/orders" element={<Orders />} />
           <Route path="/profile" element={<Profile />} />
 
-          {/* Admin */}
-          <Route path="/admin/login" element={<AdminLogin />} />
-          <Route path="/admin/dashboard" element={<AdminDashboard />} />
+          {/* Custom Admin Path */}
+          <Route path={ADMIN_BASE_PATH} element={<AdminLogin />} />
+          <Route path={`${ADMIN_BASE_PATH}/login`} element={<AdminLogin />} />
+          <Route path={`${ADMIN_BASE_PATH}/dashboard`} element={<AdminDashboard />} />
         </Routes>
       </BrowserRouter>
     </AuthProvider>

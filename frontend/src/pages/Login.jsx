@@ -169,12 +169,6 @@ function Login() {
                 Sign Up
               </Link>
             </Typography>
-            <Typography sx={{ mt: 1, fontSize: "13px", textAlign: "center" }}>
-              Admin?{" "}
-              <Link to="/admin/login" style={{ color: "#d32f2f", textDecoration: "none", fontWeight: 600 }}>
-                Admin Login
-              </Link>
-            </Typography>
           </CardContent>
         </Card>
       </Box>

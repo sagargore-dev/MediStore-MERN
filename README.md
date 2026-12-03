@@ -510,3 +510,9 @@ Add an appropriate open-source license before distributing the project publicly.
   <br />
   Built with ❤️ using the MERN Stack.
 </p>
+
+<!-- 
+Usage
+Admin Login URL: http://localhost:3000/ms-portal-x9k2 (or /ms-portal-x9k2/login)
+Admin Dashboard URL: http://localhost:3000/ms-portal-x9k2/dashboard
+To use your own custom path anytime, change VITE_ADMIN_PATH in frontend/.env and restart the frontend server. -->
