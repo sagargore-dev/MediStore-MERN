@@ -5,6 +5,7 @@ import Footer from "../components/Footer";
 import { useState } from "react";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import axios from "axios";
+import { API_BASE } from "../utils/api.jsx";
 
 const Contact = () => {
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
@@ -17,7 +18,7 @@ const Contact = () => {
     }
     setLoading(true);
     try {
-      await axios.post("http://localhost:5000/api/contact", form);
+      await axios.post(`${API_BASE}/api/contact`, form);
       swSuccess("Message Sent! ✉️", "Thank you for reaching out. We'll get back to you within 24 hours.");
       setForm({ name: "", email: "", phone: "", message: "" });
     } catch (err) {

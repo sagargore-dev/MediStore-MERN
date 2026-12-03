@@ -5,69 +5,38 @@ import CardContent from "@mui/material/CardContent";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
-import { Alert } from "@mui/material";
 import { Box } from "@mui/system";
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext.jsx";
-
-// ── offline helpers ───────────────────────────────────────
-const LS_USERS_KEY = "medistore_users";
-
-const getUsers = () => {
-  try { return JSON.parse(localStorage.getItem(LS_USERS_KEY)) || []; }
-  catch { return []; }
-};
-// ─────────────────────────────────────────────────────────
+import { API_BASE } from "../utils/api.jsx";
 
 function Login() {
-  const [email, setEmail]       = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [loading, setLoading]   = useState(false);
-  const [offline, setOffline]   = useState(false);
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, isValidJwt } = useAuth();
 
-  // ── offline fallback ─────────────────────────────────────
-  const loginOffline = async () => {
-    const users = getUsers();
-    const found = users.find(
-      (u) => u.email === email && u.password === password
-    );
-    if (!found) {
-      swError(
-        "Login Failed",
-        "No matching account found. Please sign up first, or start the backend server."
-      );
-      return;
-    }
-    const fakeToken = btoa(
-      JSON.stringify({ id: found.id, name: found.name, email: found.email, role: found.role })
-    );
-    login({ id: found.id, name: found.name, email: found.email, role: found.role }, fakeToken);
-    setOffline(true);
-    await swSuccess(
-      `Welcome back, ${found.name}! 👋`,
-      "Logged in (offline mode). Start the backend to use full features."
-    );
-    navigate("/");
-  };
-
-  // ── main handler ─────────────────────────────────────────
   const HandleLogin = async () => {
-    if (!email || !password) {
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !password) {
       swValidation("Please enter your email and password to continue.");
       return;
     }
     setLoading(true);
     try {
       const res = await axios.post(
-        "http://localhost:5000/api/auth/login",
-        { email, password },
-        { timeout: 10000 }
+        `${API_BASE}/api/auth/login`,
+        { email: trimmedEmail, password },
+        { timeout: 30000 }
       );
+      if (!res.data?.user || !isValidJwt(res.data?.token)) {
+        swError("Login Failed", "Received an invalid authentication response from the server.");
+        return;
+      }
       login(res.data.user, res.data.token);
       await swSuccess(
         `Welcome back, ${res.data.user.name}! 👋`,
@@ -75,15 +44,11 @@ function Login() {
       );
       navigate("/");
     } catch (err) {
-      if (!err.response) {
-        // Network error — try localStorage
-        await loginOffline();
-      } else {
-        swError(
-          "Login Failed",
-          err.response?.data?.message || "Invalid email or password. Please try again."
-        );
-      }
+      const message = err.response?.data?.message
+        || (!err.response
+          ? "Server is unavailable or waking up. Please try again in a moment."
+          : "Login failed. Please check your credentials and try again.");
+      swError("Login Failed", message);
     } finally {
       setLoading(false);
     }
@@ -117,12 +82,6 @@ function Login() {
             <Typography align="center" sx={{ fontSize: 13, color: "#888", mb: 2 }}>
               Welcome back to MediStore
             </Typography>
-
-            {offline && (
-              <Alert severity="warning" sx={{ mb: 2, fontSize: 12 }}>
-                Offline mode — backend server not detected. Start it for full features.
-              </Alert>
-            )}
 
             <TextField
               label="Email"

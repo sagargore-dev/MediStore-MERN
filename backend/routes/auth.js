@@ -40,7 +40,14 @@ const { protect } = require("../middleware/auth");
  */
 router.post("/signup", async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+
+    if (!name || !email || password.length < 6) {
+      return res.status(400).json({ message: "Valid name, email and password (6+ chars) are required" });
+    }
+
     const existing = await User.findOne({ email });
     if (existing) return res.status(400).json({ message: "User already exists" });
 
@@ -56,7 +63,16 @@ router.post("/signup", async (req, res) => {
     res.status(201).json({
       message: "Account created successfully",
       token,
-      user: { id: user._id, name: user.name, email: user.email, role: user.role },
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        phone: user.phone || "",
+        address: user.address || "",
+        city: user.city || "",
+        pincode: user.pincode || "",
+      },
     });
   } catch (err) {
     res.status(500).json({ message: "Server error", error: err.message });
@@ -89,7 +105,8 @@ router.post("/signup", async (req, res) => {
  */
 router.post("/login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
     const user = await User.findOne({ email });
     if (!user) return res.status(401).json({ message: "Invalid email or password" });
 
@@ -147,7 +164,8 @@ router.post("/login", async (req, res) => {
  */
 router.post("/admin-login", async (req, res) => {
   try {
-    const { email, password } = req.body;
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
     const user = await User.findOne({ email, role: "admin" });
     if (!user) return res.status(403).json({ message: "Admin account not found" });
 
@@ -179,18 +197,22 @@ router.post("/admin-login", async (req, res) => {
  *         description: User data
  */
 router.get("/me", protect, async (req, res) => {
-  const user = await User.findById(req.user.id).select("-password");
-  if (!user) return res.status(404).json({ message: "User not found" });
-  res.json({
-    id: user._id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-    phone: user.phone || "",
-    address: user.address || "",
-    city: user.city || "",
-    pincode: user.pincode || "",
-  });
+  try {
+    const user = await User.findById(req.user.id).select("-password");
+    if (!user) return res.status(404).json({ message: "User not found" });
+    res.json({
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      phone: user.phone || "",
+      address: user.address || "",
+      city: user.city || "",
+      pincode: user.pincode || "",
+    });
+  } catch (err) {
+    res.status(500).json({ message: "Server error", error: err.message });
+  }
 });
 
 /**

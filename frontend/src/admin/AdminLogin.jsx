@@ -11,19 +11,28 @@ export default function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const { login } = useAuth();
+  const { login, isValidJwt } = useAuth();
   const navigate = useNavigate();
 
   const handleAdminLogin = async () => {
-    if (!email || !password) { swError("Missing Fields", "Please enter your admin email and password."); return; }
+    const trimmedEmail = email.trim().toLowerCase();
+    if (!trimmedEmail || !password) { swError("Missing Fields", "Please enter your admin email and password."); return; }
     setLoading(true);
     try {
-      const res = await axios.post(`${API_BASE}/api/auth/admin-login`, { email, password });
+      const res = await axios.post(
+        `${API_BASE}/api/auth/admin-login`,
+        { email: trimmedEmail, password },
+        { timeout: 30000 }
+      );
+      if (!res.data?.user || !isValidJwt(res.data?.token)) {
+        swError("Access Denied", "Received an invalid authentication response from the server.");
+        return;
+      }
       login(res.data.user, res.data.token);
       await swSuccess("Admin Login Successful 🔐", `Welcome back, ${res.data.user.name}!`);
       navigate(`${ADMIN_BASE_PATH}/dashboard`);
     } catch (err) {
-      swError("Access Denied", err.response?.data?.message || "Invalid admin credentials. Please try again.");
+      swError("Access Denied", err.response?.data?.message || (!err.response ? "Server is unavailable or waking up. Please try again." : "Invalid admin credentials. Please try again."));
     } finally {
       setLoading(false);
     }

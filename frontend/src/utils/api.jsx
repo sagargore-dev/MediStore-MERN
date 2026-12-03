@@ -1,9 +1,11 @@
-
 // Central API base URL
 // Local development: http://localhost:5000
 // Production: Render backend URL from Vercel environment variables
+const DEFAULT_API_URL = import.meta.env.PROD
+  ? "https://medistore-mern.onrender.com"
+  : "http://localhost:5000";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
 
 export const API_BASE = API_URL.replace(/\/$/, "");
 

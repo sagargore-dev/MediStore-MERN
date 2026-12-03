@@ -2,42 +2,29 @@ import HomeNavbar from "../components/HomeNavbar";
 import Footer from "../components/Footer";
 import React, { useState } from "react";
 import {
-  Card, CardContent, TextField, Button, Typography, Box, Alert
+  Card, CardContent, TextField, Button, Typography, Box
 } from "@mui/material";
 import { useNavigate, Link } from "react-router-dom";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import axios from "axios";
+import { API_BASE } from "../utils/api.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
-
-// ── helpers ──────────────────────────────────────────────
-const LS_USERS_KEY = "medistore_users";
-
-const getUsers = () => {
-  try { return JSON.parse(localStorage.getItem(LS_USERS_KEY)) || []; }
-  catch { return []; }
-};
-const saveUsers = (users) =>
-  localStorage.setItem(LS_USERS_KEY, JSON.stringify(users));
-
-// ─────────────────────────────────────────────────────────
 
 const Signup = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
-  const [name, setName]         = useState("");
-  const [email, setEmail]       = useState("");
+  const { login, isValidJwt } = useAuth();
+  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [confirm, setConfirm]   = useState("");
-  const [loading, setLoading]   = useState(false);
-  const [mode, setMode]         = useState(""); // "" | "online" | "offline"
+  const [confirm, setConfirm] = useState("");
+  const [loading, setLoading] = useState(false);
 
-  // ── validation ──────────────────────────────────────────
   const validate = () => {
-    if (!name || !email || !password || !confirm) {
+    if (!name.trim() || !email.trim() || !password || !confirm) {
       swValidation("All fields are required. Please fill in every field.");
       return false;
     }
-    if (!/\S+@\S+\.\S+/.test(email)) {
+    if (!/\S+@\S+\.\S+/.test(email.trim())) {
       swValidation("Please enter a valid email address.");
       return false;
     }
@@ -52,62 +39,33 @@ const Signup = () => {
     return true;
   };
 
-  // ── offline fallback (localStorage) ────────────────────
-  const signupOffline = async () => {
-    const users = getUsers();
-    if (users.find((u) => u.email === email)) {
-      swError("Account Exists", "An account with this email already exists. Please login.");
-      return;
-    }
-    const newUser = {
-      id: Date.now().toString(),
-      name,
-      email,
-      password,          // plain — offline / demo only
-      role: "user",
-    };
-    saveUsers([...users, newUser]);
-
-    // create a mock token
-    const fakeToken = btoa(JSON.stringify({ id: newUser.id, name, email, role: "user" }));
-    login({ id: newUser.id, name, email, role: "user" }, fakeToken);
-    setMode("offline");
-    await swSuccess(
-      `Welcome to MediStore, ${name}! 🎉`,
-      "Account created (offline mode). Start the backend to sync with the database."
-    );
-    navigate("/");
-  };
-
-  // ── main handler ────────────────────────────────────────
   const handleSignup = async () => {
     if (!validate()) return;
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     setLoading(true);
     try {
-      // Try backend first
       const res = await axios.post(
-        "http://localhost:5000/api/auth/signup",
-        { name, email, password },
-        { timeout: 10000 }
+        `${API_BASE}/api/auth/signup`,
+        { name: trimmedName, email: trimmedEmail, password },
+        { timeout: 30000 }
       );
+      if (!res.data?.user || !isValidJwt(res.data?.token)) {
+        swError("Signup Failed", "Received an invalid authentication response from the server.");
+        return;
+      }
       login(res.data.user, res.data.token);
-      setMode("online");
       await swSuccess(
-        `Welcome to MediStore, ${name}! 🎉`,
+        `Welcome to MediStore, ${res.data.user.name}! 🎉`,
         "Your account has been created successfully."
       );
       navigate("/");
     } catch (err) {
-      // Network error → fallback to localStorage
-      if (!err.response) {
-        await signupOffline();
-      } else {
-        // Backend responded with an error (e.g. user exists)
-        swError(
-          "Signup Failed",
-          err.response?.data?.message || "Could not create account. Please try again."
-        );
-      }
+      const message = err.response?.data?.message
+        || (!err.response
+          ? "Server is unavailable or waking up. Please try again in a moment."
+          : "Could not create account. Please try again.");
+      swError("Signup Failed", message);
     } finally {
       setLoading(false);
     }
@@ -141,11 +99,6 @@ const Signup = () => {
             <Typography align="center" sx={{ fontSize: 13, color: "#888", mb: 2 }}>
               Join MediStore today
             </Typography>
-
-            {/* Offline notice */}
-            <Alert severity="info" sx={{ mb: 2, fontSize: 12, display: mode === "offline" ? "flex" : "none" }}>
-              Running in offline mode — start the backend server to sync with MongoDB.
-            </Alert>
 
             <TextField
               label="Full Name"

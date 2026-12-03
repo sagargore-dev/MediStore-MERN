@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from "react";
 import axios from "axios";
 import { API_BASE } from "../utils/api.jsx";
 
@@ -24,16 +24,39 @@ export const isValidJwt = (tok) => {
   }
 };
 
+function readStoredJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    localStorage.removeItem(key);
+    return fallback;
+  }
+}
+
 export const AuthProvider = ({ children }) => {
+  const [token, setToken] = useState(() => {
+    const stored = localStorage.getItem("medistore_token");
+    if (stored && isValidJwt(stored)) {
+      return stored;
+    }
+    if (stored) {
+      localStorage.removeItem("medistore_user");
+      localStorage.removeItem("medistore_token");
+      localStorage.removeItem("medistore_admin_token");
+    }
+    return null;
+  });
+
   const [user, setUser] = useState(() => {
-    const stored = localStorage.getItem("medistore_user");
-    return stored ? JSON.parse(stored) : null;
+    const storedToken = localStorage.getItem("medistore_token");
+    if (!storedToken || !isValidJwt(storedToken)) {
+      return null;
+    }
+    return readStoredJson("medistore_user", null);
   });
-  const [token, setToken] = useState(() => localStorage.getItem("medistore_token") || null);
-  const [cart, setCart] = useState(() => {
-    const stored = localStorage.getItem("medistore_cart");
-    return stored ? JSON.parse(stored) : [];
-  });
+
+  const [cart, setCart] = useState(() => readStoredJson("medistore_cart", []));
 
   // Persist cart
   useEffect(() => {
@@ -41,13 +64,19 @@ export const AuthProvider = ({ children }) => {
   }, [cart]);
 
   const login = useCallback((userData, authToken) => {
+    if (!userData || !isValidJwt(authToken)) {
+      return false;
+    }
     setUser(userData);
     setToken(authToken);
     localStorage.setItem("medistore_user", JSON.stringify(userData));
     localStorage.setItem("medistore_token", authToken);
     if (userData.role === "admin") {
       localStorage.setItem("medistore_admin_token", authToken);
+    } else {
+      localStorage.removeItem("medistore_admin_token");
     }
+    return true;
   }, []);
 
   const logout = useCallback(() => {
@@ -70,15 +99,21 @@ export const AuthProvider = ({ children }) => {
     axios
       .get(`${API_BASE}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` },
+        timeout: 15000,
       })
       .then((res) => {
-        if (!cancelled && res.data) {
-          setUser(res.data);
-          localStorage.setItem("medistore_user", JSON.stringify(res.data));
+        if (!cancelled && res.data && (res.data.id || res.data._id)) {
+          const normalizedUser = {
+            ...res.data,
+            id: res.data.id || res.data._id,
+          };
+          setUser(normalizedUser);
+          localStorage.setItem("medistore_user", JSON.stringify(normalizedUser));
         }
       })
       .catch((err) => {
-        if (!cancelled && err.response?.status === 401) {
+        const status = err.response?.status;
+        if (!cancelled && (status === 401 || status === 403 || status === 404)) {
           logout();
         }
       });
@@ -115,11 +150,25 @@ export const AuthProvider = ({ children }) => {
   const cartTotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
 
-  const authAxios = axios.create({ baseURL: API_BASE });
-  authAxios.interceptors.request.use((config) => {
-    if (token) config.headers.Authorization = `Bearer ${token}`;
-    return config;
-  });
+  const authAxios = useMemo(() => {
+    const instance = axios.create({ baseURL: API_BASE });
+    instance.interceptors.request.use((config) => {
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+      return config;
+    });
+    instance.interceptors.response.use(
+      (res) => res,
+      (err) => {
+        if (err.response?.status === 401) {
+          logout();
+        }
+        return Promise.reject(err);
+      }
+    );
+    return instance;
+  }, [token, logout]);
 
   return (
     <AuthContext.Provider

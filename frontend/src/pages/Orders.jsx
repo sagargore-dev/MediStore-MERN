@@ -8,6 +8,7 @@ import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
+import { API_BASE } from "../utils/api.jsx";
 
 const ORDER_STEPS = ["placed", "confirmed", "processing", "shipped", "delivered"];
 
@@ -21,20 +22,29 @@ const STATUS_COLORS = {
 };
 
 export default function Orders() {
-  const { user, token } = useAuth();
+  const { user, token, logout, isValidJwt } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    if (!user) { navigate("/login"); return; }
-    axios.get("http://localhost:5000/api/orders/my", {
+    if (!user || !token || !isValidJwt(token)) {
+      if (user || token) logout();
+      navigate("/login");
+      return;
+    }
+    axios.get(`${API_BASE}/api/orders/my`, {
       headers: { Authorization: `Bearer ${token}` }
     })
       .then((r) => setOrders(r.data))
-      .catch(() => {})
+      .catch((err) => {
+        if (err.response?.status === 401) {
+          logout();
+          navigate("/login");
+        }
+      })
       .finally(() => setLoading(false));
-  }, [user]);
+  }, [user, token, logout, isValidJwt, navigate]);
 
   const formatDate = (d) =>
     new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
