@@ -6,7 +6,7 @@ import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
 import { Box } from "@mui/system";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import axios from "axios";
@@ -20,6 +20,11 @@ function Login() {
   const navigate = useNavigate();
   const { login, hasJwtFormat } = useAuth();
 
+  // Wake Render backend while user types credentials
+  useEffect(() => {
+    axios.get(`${API_BASE}/`, { timeout: 60000 }).catch(() => {});
+  }, []);
+
   const HandleLogin = async () => {
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) {
@@ -31,7 +36,7 @@ function Login() {
       const res = await axios.post(
         `${API_BASE}/api/auth/login`,
         { email: trimmedEmail, password },
-        { timeout: 30000 }
+        { timeout: 60000 }
       );
       const userData = res.data?.user;
       const authToken = res.data?.token;
@@ -52,11 +57,23 @@ function Login() {
       );
       navigate("/");
     } catch (err) {
-      const message = err.response?.data?.message
-        || (!err.response
-          ? "Server is unavailable or waking up. Please try again in a moment."
-          : "Login failed. Please check your credentials and try again.");
-      swError("Login Failed", message);
+      const status = err.response?.status;
+      console.info("[MediStore Auth] /api/auth/login error", {
+        status: status || "NETWORK_ERROR",
+        code: err.code || null,
+      });
+      if (err.response) {
+        const serverMsg = err.response.data?.message || err.response.data?.error;
+        const fallback = status >= 500
+          ? "Server error occurred. Please try again."
+          : "Invalid email or password.";
+        swError("Login Failed", serverMsg || fallback);
+      } else {
+        const netMsg = err.code === "ECONNABORTED"
+          ? "Request timed out while waking up the server. Please try again."
+          : "Server is unavailable or waking up. Please try again in a moment.";
+        swError("Login Failed", netMsg);
+      }
     } finally {
       setLoading(false);
     }

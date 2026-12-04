@@ -2,8 +2,35 @@ const express = require("express");
 const router = express.Router();
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const mongoose = require("mongoose");
 const User = require("../models/User");
 const { protect } = require("../middleware/auth");
+
+function escapeRegex(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+async function findUserByEmail(normalizedEmail, extraFilter = {}) {
+  let user = await User.findOne({ email: normalizedEmail, ...extraFilter });
+  if (!user) {
+    user = await User.findOne({
+      email: new RegExp(`^${escapeRegex(normalizedEmail)}$`, "i"),
+      ...extraFilter,
+    });
+  }
+  return user;
+}
+
+function signUserToken(user, expiresIn = "7d") {
+  if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is not configured");
+  }
+  return jwt.sign(
+    { id: user._id, name: user.name, email: user.email, role: user.role },
+    process.env.JWT_SECRET,
+    { expiresIn }
+  );
+}
 
 /**
  * @swagger
@@ -45,20 +72,34 @@ router.post("/signup", async (req, res) => {
     const password = String(req.body.password || "");
 
     if (!name || !email || password.length < 6) {
+      console.warn("[Auth Signup] Validation failed", {
+        hasName: Boolean(name),
+        hasEmail: Boolean(email),
+        passwordLengthOk: password.length >= 6,
+      });
       return res.status(400).json({ message: "Valid name, email and password (6+ chars) are required" });
     }
 
-    const existing = await User.findOne({ email });
-    if (existing) return res.status(400).json({ message: "User already exists" });
+    const existing = await findUserByEmail(email);
+    if (existing) {
+      console.info("[Auth Signup] Duplicate account rejected", {
+        dbName: mongoose.connection?.name || "unknown",
+        collection: User.collection?.collectionName || "users",
+      });
+      return res.status(400).json({ message: "User already exists" });
+    }
 
     const hashed = await bcrypt.hash(password, 10);
     const user = await User.create({ name, email, password: hashed });
 
-    const token = jwt.sign(
-      { id: user._id, name: user.name, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const token = signUserToken(user, "7d");
+
+    console.info("[Auth Signup] User created", {
+      dbName: mongoose.connection?.name || "unknown",
+      collection: User.collection?.collectionName || "users",
+      hasPasswordHash: Boolean(user.password),
+      tokenIssued: Boolean(token),
+    });
 
     res.status(201).json({
       message: "Account created successfully",
@@ -75,6 +116,10 @@ router.post("/signup", async (req, res) => {
       },
     });
   } catch (err) {
+    if (err?.code === 11000) {
+      return res.status(400).json({ message: "User already exists" });
+    }
+    console.error("[Auth Signup] Error:", err.message);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 });
@@ -107,17 +152,36 @@ router.post("/login", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
-    const user = await User.findOne({ email });
-    if (!user) return res.status(401).json({ message: "Invalid email or password" });
+    if (!email || !password) {
+      console.warn("[Auth Login] Missing credentials", {
+        hasEmail: Boolean(email),
+        hasPassword: Boolean(password),
+      });
+      return res.status(400).json({ message: "Email and password are required" });
+    }
 
-    const match = await bcrypt.compare(password, user.password);
-    if (!match) return res.status(401).json({ message: "Invalid email or password" });
+    const user = await findUserByEmail(email);
+    if (!user) {
+      console.info("[Auth Login] User not found", {
+        dbName: mongoose.connection?.name || "unknown",
+        collection: User.collection?.collectionName || "users",
+        userFound: false,
+      });
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
 
-    const token = jwt.sign(
-      { id: user._id, name: user.name, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    const hasPasswordHash = Boolean(user.password);
+    const match = hasPasswordHash ? await bcrypt.compare(password, user.password) : false;
+    if (!match) {
+      console.info("[Auth Login] Password mismatch", {
+        userFound: true,
+        hasPasswordHash,
+        passwordMatch: false,
+      });
+      return res.status(401).json({ message: "Invalid email or password" });
+    }
+
+    const token = signUserToken(user, "7d");
 
     res.json({
       message: "Login successful",
@@ -134,6 +198,7 @@ router.post("/login", async (req, res) => {
       },
     });
   } catch (err) {
+    console.error("[Auth Login] Error:", err.message);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 });
@@ -166,20 +231,17 @@ router.post("/admin-login", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
-    const user = await User.findOne({ email, role: "admin" });
+    const user = await findUserByEmail(email, { role: "admin" });
     if (!user) return res.status(403).json({ message: "Admin account not found" });
 
-    const match = await bcrypt.compare(password, user.password);
+    const match = user.password ? await bcrypt.compare(password, user.password) : false;
     if (!match) return res.status(401).json({ message: "Invalid credentials" });
 
-    const token = jwt.sign(
-      { id: user._id, name: user.name, email: user.email, role: "admin" },
-      process.env.JWT_SECRET,
-      { expiresIn: "1d" }
-    );
+    const token = signUserToken(user, "1d");
 
     res.json({ message: "Admin login successful", token, user: { id: user._id, name: user.name, email: user.email, role: "admin" } });
   } catch (err) {
+    console.error("[Auth AdminLogin] Error:", err.message);
     res.status(500).json({ message: "Server error", error: err.message });
   }
 });
@@ -284,11 +346,7 @@ router.put("/profile", protect, async (req, res) => {
 
     await user.save();
 
-    const token = jwt.sign(
-      { id: user._id, name: user.name, email: user.email, role: user.role },
-      process.env.JWT_SECRET,
-      { expiresIn: user.role === "admin" ? "1d" : "7d" }
-    );
+    const token = signUserToken(user, user.role === "admin" ? "1d" : "7d");
 
     res.json({
       message: "Profile updated successfully",

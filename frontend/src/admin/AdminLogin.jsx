@@ -22,7 +22,7 @@ export default function AdminLogin() {
       const res = await axios.post(
         `${API_BASE}/api/auth/admin-login`,
         { email: trimmedEmail, password },
-        { timeout: 30000 }
+        { timeout: 60000 }
       );
       const userData = res.data?.user;
       const authToken = res.data?.token;
@@ -33,7 +33,12 @@ export default function AdminLogin() {
       await swSuccess("Admin Login Successful 🔐", `Welcome back, ${userData.name}!`);
       navigate(`${ADMIN_BASE_PATH}/dashboard`);
     } catch (err) {
-      swError("Access Denied", err.response?.data?.message || (!err.response ? "Server is unavailable or waking up. Please try again." : "Invalid admin credentials. Please try again."));
+      if (err.response) {
+        const serverMsg = err.response.data?.message || err.response.data?.error;
+        swError("Access Denied", serverMsg || "Invalid admin credentials. Please try again.");
+      } else {
+        swError("Access Denied", "Server is unavailable or waking up. Please try again in a moment.");
+      }
     } finally {
       setLoading(false);
     }

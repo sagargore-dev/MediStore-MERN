@@ -1,6 +1,6 @@
 import HomeNavbar from "../components/HomeNavbar";
 import Footer from "../components/Footer";
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Card, CardContent, TextField, Button, Typography, Box
 } from "@mui/material";
@@ -13,6 +13,11 @@ import { useAuth } from "../context/AuthContext.jsx";
 const Signup = () => {
   const navigate = useNavigate();
   const { login, hasJwtFormat } = useAuth();
+
+  // Wake Render backend while user fills out signup form
+  useEffect(() => {
+    axios.get(`${API_BASE}/`, { timeout: 60000 }).catch(() => {});
+  }, []);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,11 +53,18 @@ const Signup = () => {
       const res = await axios.post(
         `${API_BASE}/api/auth/signup`,
         { name: trimmedName, email: trimmedEmail, password },
-        { timeout: 30000 }
+        { timeout: 60000 }
       );
       const userData = res.data?.user;
       const authToken = res.data?.token;
-      if (!userData || !(userData.id || userData._id) || !hasJwtFormat(authToken) || !login(userData, authToken)) {
+      const jwtValid = hasJwtFormat(authToken);
+      console.info("[MediStore Auth] /api/auth/signup response", {
+        status: res.status,
+        hasToken: Boolean(authToken),
+        hasUser: Boolean(userData),
+        jwtValid,
+      });
+      if (!userData || !(userData.id || userData._id) || !jwtValid || !login(userData, authToken)) {
         swError("Signup Failed", "Received an invalid authentication response from the server.");
         return;
       }
@@ -62,11 +74,23 @@ const Signup = () => {
       );
       navigate("/");
     } catch (err) {
-      const message = err.response?.data?.message
-        || (!err.response
-          ? "Server is unavailable or waking up. Please try again in a moment."
-          : "Could not create account. Please try again.");
-      swError("Signup Failed", message);
+      const status = err.response?.status;
+      console.info("[MediStore Auth] /api/auth/signup error", {
+        status: status || "NETWORK_ERROR",
+        code: err.code || null,
+      });
+      if (err.response) {
+        const serverMsg = err.response.data?.message || err.response.data?.error;
+        const fallback = status >= 500
+          ? "Server error occurred while creating account. Please try again."
+          : "Could not create account. Please check your details.";
+        swError("Signup Failed", serverMsg || fallback);
+      } else {
+        const netMsg = err.code === "ECONNABORTED"
+          ? "Request timed out while waking up the server. Please try again."
+          : "Server is unavailable or waking up. Please try again in a moment.";
+        swError("Signup Failed", netMsg);
+      }
     } finally {
       setLoading(false);
     }
