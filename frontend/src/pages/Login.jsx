@@ -35,7 +35,14 @@ function Login() {
       );
       const userData = res.data?.user;
       const authToken = res.data?.token;
-      if (!userData || !(userData.id || userData._id) || !hasJwtFormat(authToken) || !login(userData, authToken)) {
+      const jwtValid = hasJwtFormat(authToken);
+      console.info("[MediStore Auth] /api/auth/login response", {
+        status: res.status,
+        hasToken: Boolean(authToken),
+        hasUser: Boolean(userData),
+        jwtValid,
+      });
+      if (!userData || !(userData.id || userData._id) || !jwtValid || !login(userData, authToken)) {
         swError("Login Failed", "Received an invalid authentication response from the server.");
         return;
       }

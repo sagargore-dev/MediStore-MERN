@@ -4,21 +4,27 @@ import { API_BASE } from "../utils/api.jsx";
 
 const AuthContext = createContext();
 
+function decodeJwtSegment(segment) {
+  const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  const binary = atob(padded);
+  if (typeof TextDecoder !== "undefined") {
+    const bytes = Uint8Array.from(binary, (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  return JSON.parse(binary);
+}
+
 /**
  * Checks that a token has valid 3-part JWT structure (rejects fake/offline base64 tokens).
  */
 export const hasJwtFormat = (tok) => {
   if (!tok || typeof tok !== "string") return false;
-  const parts = tok.split(".");
+  const parts = tok.trim().split(".");
   if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return false;
   try {
-    const decodePart = (segment) => {
-      const base64 = segment.replace(/-/g, "+").replace(/_/g, "/");
-      const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-      return JSON.parse(atob(padded));
-    };
-    const header = decodePart(parts[0]);
-    const payload = decodePart(parts[1]);
+    const header = decodeJwtSegment(parts[0]);
+    const payload = decodeJwtSegment(parts[1]);
     return Boolean(header && typeof header === "object" && payload && typeof payload === "object");
   } catch {
     return false;
@@ -31,9 +37,7 @@ export const hasJwtFormat = (tok) => {
 export const isValidJwt = (tok) => {
   if (!hasJwtFormat(tok)) return false;
   try {
-    const base64 = tok.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
-    const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
-    const payload = JSON.parse(atob(padded));
+    const payload = decodeJwtSegment(tok.trim().split(".")[1]);
     if (payload.exp && payload.exp * 1000 <= Date.now()) {
       return false;
     }
@@ -53,35 +57,30 @@ function readStoredJson(key, fallback) {
   }
 }
 
+function readInitialSession() {
+  const storedToken = localStorage.getItem("medistore_token");
+  const storedUser = readStoredJson("medistore_user", null);
+  const validToken = Boolean(storedToken && hasJwtFormat(storedToken));
+  const validUser = Boolean(storedUser && (storedUser.id || storedUser._id));
+
+  if (validToken && validUser) {
+    return { token: storedToken, user: storedUser };
+  }
+
+  if (storedToken || storedUser) {
+    localStorage.removeItem("medistore_user");
+    localStorage.removeItem("medistore_token");
+    localStorage.removeItem("medistore_admin_token");
+  }
+  return { token: null, user: null };
+}
+
 export const AuthProvider = ({ children }) => {
-  const [token, setToken] = useState(() => {
-    const stored = localStorage.getItem("medistore_token");
-    if (stored && hasJwtFormat(stored)) {
-      return stored;
-    }
-    if (stored) {
-      localStorage.removeItem("medistore_user");
-      localStorage.removeItem("medistore_token");
-      localStorage.removeItem("medistore_admin_token");
-    }
-    return null;
-  });
-
-  const [user, setUser] = useState(() => {
-    const storedToken = localStorage.getItem("medistore_token");
-    if (!storedToken || !hasJwtFormat(storedToken)) {
-      return null;
-    }
-    const storedUser = readStoredJson("medistore_user", null);
-    if (!storedUser) {
-      localStorage.removeItem("medistore_token");
-      localStorage.removeItem("medistore_admin_token");
-      return null;
-    }
-    return storedUser;
-  });
-
+  const [initialSession] = useState(() => readInitialSession());
+  const [token, setToken] = useState(initialSession.token);
+  const [user, setUser] = useState(initialSession.user);
   const [cart, setCart] = useState(() => readStoredJson("medistore_cart", []));
+
   // Track the token already verified in this session to avoid redundant /api/auth/me calls
   const lastVerifiedTokenRef = useRef(null);
 
@@ -91,7 +90,10 @@ export const AuthProvider = ({ children }) => {
   }, [cart]);
 
   const login = useCallback((userData, authToken) => {
-    if (!userData || !(userData.id || userData._id) || !hasJwtFormat(authToken)) {
+    const jwtValid = hasJwtFormat(authToken);
+    const hasUser = Boolean(userData && (userData.id || userData._id));
+    if (!hasUser || !jwtValid) {
+      console.info("[MediStore Auth] login() rejected", { hasUser, jwtValid });
       return false;
     }
     const normalizedUser = {
@@ -99,8 +101,6 @@ export const AuthProvider = ({ children }) => {
       id: userData.id || userData._id,
     };
     lastVerifiedTokenRef.current = authToken;
-    setUser(normalizedUser);
-    setToken(authToken);
     localStorage.setItem("medistore_user", JSON.stringify(normalizedUser));
     localStorage.setItem("medistore_token", authToken);
     if (normalizedUser.role === "admin") {
@@ -108,6 +108,15 @@ export const AuthProvider = ({ children }) => {
     } else {
       localStorage.removeItem("medistore_admin_token");
     }
+    setUser(normalizedUser);
+    setToken(authToken);
+
+    console.info("[MediStore Auth] login() persisted", {
+      hasUser: true,
+      jwtValid: true,
+      tokenStoredInLocalStorage: Boolean(localStorage.getItem("medistore_token")),
+      userStoredInLocalStorage: Boolean(localStorage.getItem("medistore_user")),
+    });
     return true;
   }, []);
 
@@ -139,7 +148,12 @@ export const AuthProvider = ({ children }) => {
       })
       .then((res) => {
         const rawUser = res.data?.user || res.data;
-        if (!cancelled && rawUser && (rawUser.id || rawUser._id)) {
+        const userFound = Boolean(rawUser && (rawUser.id || rawUser._id));
+        console.info("[MediStore Auth] /api/auth/me", {
+          status: res.status,
+          userPopulated: userFound,
+        });
+        if (!cancelled && userFound) {
           const normalizedUser = {
             ...rawUser,
             id: rawUser.id || rawUser._id,
@@ -151,7 +165,11 @@ export const AuthProvider = ({ children }) => {
       })
       .catch((err) => {
         const status = err.response?.status;
-        if (!cancelled && (status === 401 || status === 403 || status === 404)) {
+        console.info("[MediStore Auth] /api/auth/me error", {
+          status: status || "NETWORK_ERROR",
+        });
+        // Logout only on confirmed 401 invalid/expired token; keep session on transient errors
+        if (!cancelled && status === 401) {
           logout();
         }
       });
@@ -188,6 +206,14 @@ export const AuthProvider = ({ children }) => {
   const cartTotal = cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const cartCount = cart.reduce((sum, i) => sum + i.quantity, 0);
   const isAuthenticated = Boolean(user && token && hasJwtFormat(token));
+
+  useEffect(() => {
+    console.info("[MediStore Auth] state", {
+      userPopulated: Boolean(user),
+      tokenStored: Boolean(token),
+      isAuthenticated,
+    });
+  }, [user, token, isAuthenticated]);
 
   const authAxios = useMemo(() => {
     const instance = axios.create({ baseURL: API_BASE });
