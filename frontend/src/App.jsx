@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import { AuthProvider } from "./context/AuthContext.jsx";
+import { Analytics } from "@vercel/analytics/react";
 import Home from "./pages/Home.jsx";
 import { ADMIN_BASE_PATH } from "./utils/api.jsx";
 
@@ -65,6 +66,7 @@ function App() {
           </Routes>
         </Suspense>
       </BrowserRouter>
+      <Analytics />
     </AuthProvider>
   );
 }
