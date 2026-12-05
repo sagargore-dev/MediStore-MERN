@@ -87,12 +87,25 @@ router.delete("/users/:id", protect, adminOnly, async (req, res) => {
  */
 router.post("/create-admin", protect, adminOnly, async (req, res) => {
   try {
-    const { name, email, password } = req.body;
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const password = String(req.body.password || "");
+    const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+    if (!name || !EMAIL_REGEX.test(email) || password.length < 6) {
+      return res.status(400).json({
+        message: "Valid name, email and password (6+ chars) are required",
+      });
+    }
+
     const existing = await User.findOne({ email });
     if (existing) return res.status(400).json({ message: "Email already in use" });
     const hashed = await bcrypt.hash(password, 10);
     const admin = await User.create({ name, email, password: hashed, role: "admin" });
-    res.status(201).json({ message: "Admin created", admin: { id: admin._id, name: admin.name, email: admin.email } });
+    res.status(201).json({
+      message: "Admin created",
+      admin: { id: admin._id, name: admin.name, email: admin.email, role: admin.role },
+    });
   } catch (err) {
     res.status(500).json({ message: "Server error" });
   }
@@ -114,9 +127,13 @@ router.get("/stats", protect, adminOnly, async (req, res) => {
   try {
     const Order = require("../models/Order");
     const Contact = require("../models/Contact");
+    const Review = require("../models/Review");
+    const Product = require("../models/Product");
     const totalUsers = await User.countDocuments({ role: "user" });
     const totalOrders = await Order.countDocuments();
     const totalContacts = await Contact.countDocuments({ status: "new" });
+    const totalReviews = await Review.countDocuments();
+    const totalProducts = await Product.countDocuments();
     const revenue = await Order.aggregate([
       { $match: { paymentStatus: "paid" } },
       { $group: { _id: null, total: { $sum: "$totalAmount" } } },
@@ -125,6 +142,8 @@ router.get("/stats", protect, adminOnly, async (req, res) => {
       totalUsers,
       totalOrders,
       newContacts: totalContacts,
+      totalReviews,
+      totalProducts,
       totalRevenue: revenue[0]?.total || 0,
     });
   } catch (err) {

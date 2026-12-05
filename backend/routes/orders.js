@@ -4,6 +4,7 @@ const router = express.Router();
 const Order = require("../models/Order");
 const Payment = require("../models/Payment");
 const { protect, adminOnly } = require("../middleware/auth");
+const { resolveVerifiedOrderItems } = require("../utils/priceCatalog");
 
 const ORDER_TO_PAYMENT_STATUS = {
   pending: "pending",
@@ -60,19 +61,13 @@ router.post("/", protect, async (req, res) => {
       return res.status(400).json({ message: "Items and shipping address are required" });
     }
 
-    const totalAmount = items.reduce(
-      (sum, item) => sum + Number(item.price) * Number(item.quantity),
-      0
-    );
-    if (!Number.isFinite(totalAmount) || totalAmount <= 0) {
-      return res.status(400).json({ message: "Invalid order items or total amount" });
-    }
+    const { items: verifiedItems, totalAmount } = await resolveVerifiedOrderItems(items);
 
     const transactionId = `COD_${Date.now()}_${crypto.randomBytes(2).toString("hex").toUpperCase()}`;
 
     const order = await Order.create({
       user: req.user.id,
-      items,
+      items: verifiedItems,
       totalAmount,
       paymentMethod: "cod",
       shippingAddress,
@@ -96,7 +91,7 @@ router.post("/", protect, async (req, res) => {
 
     res.status(201).json({ message: "Order placed successfully", order });
   } catch (err) {
-    res.status(500).json({ message: "Server error", error: err.message });
+    res.status(err.statusCode || 500).json({ message: err.message || "Server error" });
   }
 });
 
@@ -190,6 +185,49 @@ router.put("/admin/:id/status", protect, adminOnly, async (req, res) => {
     res.json({ message: "Order updated", order });
   } catch (err) {
     res.status(500).json({ message: "Server error" });
+  }
+});
+
+/**
+ * @swagger
+ * /api/orders/{id}/cancel:
+ *   put:
+ *     summary: Customer - Cancel an eligible placed/confirmed order
+ *     tags: [Orders]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Order cancelled
+ */
+router.put("/:id/cancel", protect, async (req, res) => {
+  try {
+    const order = await Order.findById(req.params.id);
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+    if (String(order.user) !== String(req.user.id)) {
+      return res.status(403).json({ message: "Not authorized to cancel this order" });
+    }
+    if (!["placed", "confirmed"].includes(order.orderStatus)) {
+      return res.status(400).json({
+        message: `Orders in "${order.orderStatus}" stage cannot be cancelled`,
+      });
+    }
+
+    order.orderStatus = "cancelled";
+    if (order.paymentStatus === "paid") {
+      order.paymentStatus = "refunded";
+      await Payment.findOneAndUpdate(
+        { order: order._id },
+        { status: "refunded", refundedAt: new Date() }
+      );
+    }
+    await order.save();
+
+    res.json({ message: "Order cancelled successfully", order });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to cancel order", error: err.message });
   }
 });
 

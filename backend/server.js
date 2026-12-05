@@ -11,8 +11,11 @@ const {
   createKeepAliveMonitor,
   shouldAutoStartInServer,
 } = require("./utils/keepAlive");
+const { securityHeaders, createRateLimiter } = require("./middleware/security");
 
 const app = express();
+app.disable("x-powered-by");
+app.set("trust proxy", 1);
 const keepAliveMonitor = createKeepAliveMonitor();
 
 // ===============================
@@ -57,8 +60,9 @@ app.use(
 // BODY PARSER
 // ===============================
 
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use(securityHeaders);
+app.use(express.json({ limit: "2mb" }));
+app.use(express.urlencoded({ extended: true, limit: "2mb" }));
 app.use(keepAliveMonitor.trackActivityMiddleware);
 
 // ===============================
@@ -113,11 +117,27 @@ app.use(
 // API ROUTES
 // ===============================
 
+const authRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  message: "Too many authentication attempts. Please wait a few minutes and try again.",
+});
+
+const contactRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: "Too many contact requests. Please wait a few minutes and try again.",
+});
+
+app.use("/api/auth/login", authRateLimiter);
+app.use("/api/auth/signup", authRateLimiter);
+app.use("/api/auth/admin-login", authRateLimiter);
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/orders", require("./routes/orders"));
 app.use("/api/payment", require("./routes/payment"));
-app.use("/api/contact", require("./routes/contact"));
+app.use("/api/contact", contactRateLimiter, require("./routes/contact"));
 app.use("/api/reviews", require("./routes/reviews"));
+app.use("/api/products", require("./routes/products"));
 app.use("/api/admin", require("./routes/admin"));
 
 // ===============================

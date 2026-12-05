@@ -1,6 +1,7 @@
 const express = require("express");
 const jwt = require("jsonwebtoken");
 const Review = require("../models/Review");
+const { protect, adminOnly } = require("../middleware/auth");
 
 const router = express.Router();
 
@@ -15,15 +16,16 @@ const router = express.Router();
  * @swagger
  * /api/reviews:
  *   get:
- *     summary: Get latest 3 customer comments
+ *     summary: Get all visible customer comments
  *     tags: [Reviews]
  *     responses:
  *       200:
- *         description: Latest 3 reviews from MongoDB
+ *         description: Visible reviews from MongoDB
  */
 router.get("/", async (req, res) => {
   try {
-    const reviews = await Review.find().sort({ createdAt: -1 }).limit(3);
+    const reviews = await Review.find({ isApproved: { $ne: false } })
+      .sort({ createdAt: -1 });
     res.json(reviews);
   } catch (err) {
     res.status(500).json({ message: "Failed to load comments", error: err.message });
@@ -80,6 +82,96 @@ router.post("/", async (req, res) => {
     res.status(201).json({ message: "Comment added successfully", review });
   } catch (err) {
     res.status(500).json({ message: "Failed to save comment", error: err.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/reviews/admin/all:
+ *   get:
+ *     summary: Get all customer comments for admin moderation
+ *     tags: [Reviews]
+ *     security:
+ *       - bearerAuth: []
+ *     responses:
+ *       200:
+ *         description: List of all reviews
+ */
+router.get("/admin/all", protect, adminOnly, async (req, res) => {
+  try {
+    const reviews = await Review.find()
+      .populate("user", "name email")
+      .sort({ createdAt: -1 });
+    res.json(reviews);
+  } catch (err) {
+    res.status(500).json({ message: "Failed to load comments", error: err.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/reviews/admin/{id}/status:
+ *   put:
+ *     summary: Toggle comment visibility (approved/hidden)
+ *     tags: [Reviews]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Comment visibility updated
+ */
+router.put("/admin/:id/status", protect, adminOnly, async (req, res) => {
+  try {
+    if (typeof req.body.isApproved !== "boolean") {
+      return res.status(400).json({ message: "isApproved boolean is required" });
+    }
+    const review = await Review.findByIdAndUpdate(
+      req.params.id,
+      { isApproved: req.body.isApproved },
+      { new: true }
+    ).populate("user", "name email");
+    if (!review) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+    res.json({ message: "Comment updated", review });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to update comment", error: err.message });
+  }
+});
+
+/**
+ * @swagger
+ * /api/reviews/admin/{id}:
+ *   delete:
+ *     summary: Delete a customer comment
+ *     tags: [Reviews]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Comment deleted
+ */
+router.delete("/admin/:id", protect, adminOnly, async (req, res) => {
+  try {
+    const deleted = await Review.findByIdAndDelete(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ message: "Comment not found" });
+    }
+    res.json({ message: "Comment deleted" });
+  } catch (err) {
+    res.status(500).json({ message: "Failed to delete comment", error: err.message });
   }
 });
 

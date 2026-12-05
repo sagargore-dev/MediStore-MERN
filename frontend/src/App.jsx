@@ -1,45 +1,69 @@
+import React, { Suspense, lazy } from "react";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { Box, CircularProgress } from "@mui/material";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import Home from "./pages/Home.jsx";
-import Login from "./pages/Login.jsx";
-import Signup from "./pages/Signup.jsx";
-import About from "./pages/About.jsx";
-import Services from "./pages/Services.jsx";
-import Contact from "./pages/Contact.jsx";
-import Cart from "./pages/Cart.jsx";
-import Payment from "./pages/Payment.jsx";
-import PaymentStatus from "./pages/PaymentStatus.jsx";
-import Orders from "./pages/Orders.jsx";
-import Profile from "./pages/Profile.jsx";
-import AdminLogin from "./admin/AdminLogin.jsx";
-import AdminDashboard from "./admin/AdminDashboard.jsx";
 import { ADMIN_BASE_PATH } from "./utils/api.jsx";
+
+const Login = lazy(() => import("./pages/Login.jsx"));
+const Signup = lazy(() => import("./pages/Signup.jsx"));
+const About = lazy(() => import("./pages/About.jsx"));
+const Services = lazy(() => import("./pages/Services.jsx"));
+const Contact = lazy(() => import("./pages/Contact.jsx"));
+const Cart = lazy(() => import("./pages/Cart.jsx"));
+const Payment = lazy(() => import("./pages/Payment.jsx"));
+const PaymentStatus = lazy(() => import("./pages/PaymentStatus.jsx"));
+const Orders = lazy(() => import("./pages/Orders.jsx"));
+const Profile = lazy(() => import("./pages/Profile.jsx"));
+const AdminLogin = lazy(() => import("./admin/AdminLogin.jsx"));
+const AdminDashboard = lazy(() => import("./admin/AdminDashboard.jsx"));
+const NotFound = lazy(() => import("./pages/NotFound.jsx"));
+
+function PageLoader() {
+  return (
+    <Box
+      sx={{
+        minHeight: "60vh",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <CircularProgress sx={{ color: "#00897b" }} />
+    </Box>
+  );
+}
 
 function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <Routes>
-          {/* Public */}
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/signup" element={<Signup />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/services" element={<Services />} />
-          <Route path="/contact" element={<Contact />} />
+        <Suspense fallback={<PageLoader />}>
+          <Routes>
+            {/* Public */}
+            <Route path="/" element={<Home />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/services" element={<Services />} />
+            <Route path="/contact" element={<Contact />} />
 
-          {/* Shop */}
-          <Route path="/cart" element={<Cart />} />
-          <Route path="/payment" element={<Payment />} />
-          <Route path="/payment/status" element={<PaymentStatus />} />
-          <Route path="/orders" element={<Orders />} />
-          <Route path="/profile" element={<Profile />} />
+            {/* Shop */}
+            <Route path="/cart" element={<Cart />} />
+            <Route path="/payment" element={<Payment />} />
+            <Route path="/payment/status" element={<PaymentStatus />} />
+            <Route path="/orders" element={<Orders />} />
+            <Route path="/profile" element={<Profile />} />
 
-          {/* Custom Admin Path */}
-          <Route path={ADMIN_BASE_PATH} element={<AdminLogin />} />
-          <Route path={`${ADMIN_BASE_PATH}/login`} element={<AdminLogin />} />
-          <Route path={`${ADMIN_BASE_PATH}/dashboard`} element={<AdminDashboard />} />
-        </Routes>
+            {/* Custom Admin Path */}
+            <Route path={ADMIN_BASE_PATH} element={<AdminLogin />} />
+            <Route path={`${ADMIN_BASE_PATH}/login`} element={<AdminLogin />} />
+            <Route path={`${ADMIN_BASE_PATH}/dashboard`} element={<AdminDashboard />} />
+
+            {/* Fallback 404 */}
+            <Route path="*" element={<NotFound />} />
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </AuthProvider>
   );

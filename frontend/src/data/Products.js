@@ -62,3 +62,20 @@ export const CATEGORIES = [
   { label: "Diabetes Care",        ids: ["31","32","33","34","35","36","37","38","39","40"] },
   { label: "First Aid & Wound Care", ids: ["41","42","43","44","45","46","47","48","49","50"] },
 ];
+
+export const CATEGORY_LABELS = CATEGORIES.map((c) => c.label);
+
+export function normalizeCustomProduct(p) {
+  return {
+    id: String(p._id || p.id),
+    _id: p._id,
+    name: p.name,
+    desc: p.desc,
+    price: Number(p.price),
+    image: p.image,
+    category: p.category || "Popular Medicines",
+    inStock: p.inStock !== false,
+    createdAt: p.createdAt,
+    isCustom: true,
+  };
+}

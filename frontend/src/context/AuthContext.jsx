@@ -75,19 +75,29 @@ function readInitialSession() {
   return { token: null, user: null };
 }
 
+function getCartKey(userObj) {
+  const uid = userObj?.id || userObj?._id;
+  return uid ? `medistore_cart_${uid}` : "medistore_cart";
+}
+
 export const AuthProvider = ({ children }) => {
   const [initialSession] = useState(() => readInitialSession());
   const [token, setToken] = useState(initialSession.token);
   const [user, setUser] = useState(initialSession.user);
-  const [cart, setCart] = useState(() => readStoredJson("medistore_cart", []));
+  const [cart, setCart] = useState(() => {
+    const key = getCartKey(initialSession.user);
+    const scoped = readStoredJson(key, null);
+    if (Array.isArray(scoped)) return scoped;
+    return readStoredJson("medistore_cart", []);
+  });
 
   // Track the token already verified in this session to avoid redundant /api/auth/me calls
   const lastVerifiedTokenRef = useRef(null);
 
-  // Persist cart
+  // Persist cart scoped to the active user (or guest)
   useEffect(() => {
-    localStorage.setItem("medistore_cart", JSON.stringify(cart));
-  }, [cart]);
+    localStorage.setItem(getCartKey(user), JSON.stringify(cart));
+  }, [cart, user]);
 
   const login = useCallback((userData, authToken) => {
     const jwtValid = hasJwtFormat(authToken);
@@ -110,6 +120,13 @@ export const AuthProvider = ({ children }) => {
     }
     setUser(normalizedUser);
     setToken(authToken);
+    const savedUserCart = readStoredJson(getCartKey(normalizedUser), null);
+    if (Array.isArray(savedUserCart)) {
+      setCart(savedUserCart);
+    } else {
+      const guestCart = readStoredJson("medistore_cart", []);
+      setCart(guestCart);
+    }
 
     console.info("[MediStore Auth] login() persisted", {
       hasUser: true,
@@ -124,9 +141,11 @@ export const AuthProvider = ({ children }) => {
     lastVerifiedTokenRef.current = null;
     setUser(null);
     setToken(null);
+    setCart([]);
     localStorage.removeItem("medistore_user");
     localStorage.removeItem("medistore_token");
     localStorage.removeItem("medistore_admin_token");
+    localStorage.removeItem("medistore_cart");
   }, []);
 
   // Validate restored token against backend on initial mount / page refresh
@@ -180,17 +199,20 @@ export const AuthProvider = ({ children }) => {
   }, [token, logout]);
 
   // Cart operations
-  const addToCart = (product) => {
+  const addToCart = useCallback((product, qty = 1) => {
+    const increment = Math.max(1, Math.floor(Number(qty) || 1));
     setCart((prev) => {
       const existing = prev.find((i) => i.productId === product.productId);
       if (existing) {
         return prev.map((i) =>
-          i.productId === product.productId ? { ...i, quantity: i.quantity + 1 } : i
+          i.productId === product.productId
+            ? { ...i, quantity: i.quantity + increment }
+            : i
         );
       }
-      return [...prev, { ...product, quantity: 1 }];
+      return [...prev, { ...product, quantity: increment }];
     });
-  };
+  }, []);
 
   const removeFromCart = (productId) => {
     setCart((prev) => prev.filter((i) => i.productId !== productId));

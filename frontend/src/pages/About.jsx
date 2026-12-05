@@ -9,6 +9,9 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { Link } from "react-router-dom";
 import { API_BASE } from "../utils/api.jsx";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
+import Slider from "react-slick";
+import "slick-carousel/slick/slick.css";
+import "slick-carousel/slick/slick-theme.css";
 import "./About.css";
 
 const DUMMY_REVIEWS = [
@@ -55,7 +58,7 @@ const About = () => {
       .get(`${API_BASE}/api/reviews`)
       .then((res) => {
         if (Array.isArray(res.data)) {
-          setLiveReviews(res.data.slice(0, 3));
+          setLiveReviews(res.data);
         }
       })
       .catch(() => {
@@ -65,8 +68,38 @@ const About = () => {
 
   const displayedReviews =
     liveReviews.length > 0
-      ? [...liveReviews, ...DUMMY_REVIEWS].slice(0, 3)
+      ? liveReviews.length < 3
+        ? [...liveReviews, ...DUMMY_REVIEWS.slice(0, 3 - liveReviews.length)]
+        : liveReviews
       : DUMMY_REVIEWS;
+
+  const reviewSliderSettings = {
+    dots: true,
+    infinite: displayedReviews.length > 3,
+    speed: 500,
+    autoplay: displayedReviews.length > 1,
+    autoplaySpeed: 3500,
+    pauseOnHover: true,
+    slidesToShow: Math.min(3, displayedReviews.length),
+    slidesToScroll: 1,
+    responsive: [
+      {
+        breakpoint: 960,
+        settings: {
+          slidesToShow: Math.min(2, displayedReviews.length),
+          infinite: displayedReviews.length > 2,
+        },
+      },
+      {
+        breakpoint: 600,
+        settings: {
+          slidesToShow: 1,
+          infinite: displayedReviews.length > 1,
+          arrows: false,
+        },
+      },
+    ],
+  };
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
@@ -83,7 +116,7 @@ const About = () => {
         { name: name.trim(), comment: comment.trim(), rating },
         { headers }
       );
-      setLiveReviews((prev) => [res.data.review, ...prev].slice(0, 3));
+      setLiveReviews((prev) => [res.data.review, ...prev]);
       setComment("");
       setRating(5);
       swSuccess("Comment Added! 💬", "Your review is now live in What Our Customer Say.");
@@ -155,25 +188,31 @@ const About = () => {
       <div className="review">
         <h1>What Our Customer Say</h1>
 
-        {displayedReviews.map((rev) => (
-          <div className="review-box" key={rev._id}>
-            {rev.image ? (
-              <img src={rev.image} alt={rev.name} />
-            ) : (
-              <Avatar sx={{ bgcolor: "#00897b", width: 50, height: 50, mx: "auto", mb: 1, fontWeight: 700 }}>
-                {rev.name?.[0]?.toUpperCase() || "C"}
-              </Avatar>
-            )}
-            <h3 style={{ marginTop: 8, marginBottom: 4 }}>{rev.name}</h3>
-            <Rating value={rev.rating || 5} readOnly size="small" sx={{ mb: 1 }} />
-            <p>"{rev.comment}"</p>
-            {!rev.isDummy && rev.createdAt && (
-              <Typography variant="caption" sx={{ color: "#777", display: "block", mt: 1 }}>
-                {new Date(rev.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
-              </Typography>
-            )}
-          </div>
-        ))}
+        <div className="review-slider-wrap">
+          <Slider {...reviewSliderSettings} className="review-slider">
+            {displayedReviews.map((rev) => (
+              <div className="review-slide" key={rev._id}>
+                <div className="review-box">
+                  {rev.image ? (
+                    <img src={rev.image} alt={rev.name} />
+                  ) : (
+                    <Avatar sx={{ bgcolor: "#00897b", width: 50, height: 50, mx: "auto", mb: 1, fontWeight: 700 }}>
+                      {rev.name?.[0]?.toUpperCase() || "C"}
+                    </Avatar>
+                  )}
+                  <h3 style={{ marginTop: 8, marginBottom: 4 }}>{rev.name}</h3>
+                  <Rating value={rev.rating || 5} readOnly size="small" sx={{ mb: 1 }} />
+                  <p>"{rev.comment}"</p>
+                  {!rev.isDummy && rev.createdAt && (
+                    <Typography variant="caption" sx={{ color: "#777", display: "block", mt: 1 }}>
+                      {new Date(rev.createdAt).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}
+                    </Typography>
+                  )}
+                </div>
+              </div>
+            ))}
+          </Slider>
+        </div>
 
         {/* Live Comment Submission Box */}
         <Box sx={{ width: "100%", display: "flex", justifyContent: "center", mt: 2, px: 1 }}>

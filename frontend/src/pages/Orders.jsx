@@ -9,6 +9,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import { API_BASE } from "../utils/api.jsx";
+import { swWarning, swSuccess, swError } from "../utils/swal.jsx";
 
 const ORDER_STEPS = ["placed", "confirmed", "processing", "shipped", "delivered"];
 
@@ -22,10 +23,11 @@ const STATUS_COLORS = {
 };
 
 export default function Orders() {
-  const { user, token, logout, hasJwtFormat } = useAuth();
+  const { user, token, logout, hasJwtFormat, addToCart } = useAuth();
   const navigate = useNavigate();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [cancellingId, setCancellingId] = useState(null);
 
   useEffect(() => {
     if (!user || !token || !hasJwtFormat(token)) {
@@ -48,6 +50,50 @@ export default function Orders() {
 
   const formatDate = (d) =>
     new Date(d).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+  const handleCancelOrder = async (orderId) => {
+    const confirm = await swWarning(
+      "Cancel Order?",
+      "Are you sure you want to cancel this order?",
+      "Yes, Cancel Order",
+      "Keep Order"
+    );
+    if (!confirm.isConfirmed) return;
+
+    setCancellingId(orderId);
+    try {
+      const r = await axios.put(
+        `${API_BASE}/api/orders/${orderId}/cancel`,
+        {},
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      setOrders((prev) =>
+        prev.map((o) => (o._id === orderId ? r.data.order || { ...o, orderStatus: "cancelled" } : o))
+      );
+      swSuccess("Order Cancelled", "Your order has been cancelled.", 1600);
+    } catch (err) {
+      swError("Cannot Cancel", err.response?.data?.message || "Failed to cancel order.");
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const handleReorder = (order) => {
+    order.items.forEach((item) => {
+      addToCart(
+        {
+          productId: item.productId,
+          name: item.name,
+          image: item.image,
+          price: item.price,
+          desc: "",
+        },
+        item.quantity || 1
+      );
+    });
+    swSuccess("Added to Cart 🛒", "Order items added back to your cart.", 1400);
+    navigate("/cart");
+  };
 
   return (
     <>
@@ -154,7 +200,29 @@ export default function Orders() {
                     <Typography variant="h6" sx={{ fontWeight: 800, color: "#00695c" }}>
                       Total: ₹{order.totalAmount}
                     </Typography>
-                    <Chip label="Free Delivery" color="success" size="small" variant="outlined" />
+                    <Chip label="Free Delivery" color="success" size="small" variant="outlined" sx={{ mb: 1 }} />
+                    <Box sx={{ display: "flex", gap: 1, justifyContent: "flex-end", flexWrap: "wrap" }}>
+                      {["placed", "confirmed"].includes(order.orderStatus) && (
+                        <Button
+                          size="small"
+                          color="error"
+                          variant="outlined"
+                          disabled={cancellingId === order._id}
+                          onClick={() => handleCancelOrder(order._id)}
+                          sx={{ textTransform: "none", fontWeight: 600 }}
+                        >
+                          {cancellingId === order._id ? "Cancelling..." : "Cancel Order"}
+                        </Button>
+                      )}
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => handleReorder(order)}
+                        sx={{ textTransform: "none", fontWeight: 600, borderColor: "#00897b", color: "#00897b" }}
+                      >
+                        🔄 Reorder
+                      </Button>
+                    </Box>
                   </Box>
                 </Box>
               </CardContent>

@@ -4,20 +4,26 @@ import {
   ListItemIcon, ListItemText, AppBar, Toolbar, IconButton,
   Table, TableBody, TableCell, TableContainer, TableHead, TableRow,
   Paper, Chip, Select, MenuItem, Button, CircularProgress,
-  Avatar, Divider
+  Avatar, Divider, TextField, Dialog, DialogTitle, DialogContent, DialogActions,
+  Switch, FormControlLabel
 } from "@mui/material";
 import DashboardIcon from "@mui/icons-material/Dashboard";
 import PeopleIcon from "@mui/icons-material/People";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import PaymentIcon from "@mui/icons-material/Payment";
 import ContactMailIcon from "@mui/icons-material/ContactMail";
+import CommentIcon from "@mui/icons-material/Comment";
+import Inventory2Icon from "@mui/icons-material/Inventory2";
 import LogoutIcon from "@mui/icons-material/Logout";
 import MenuIcon from "@mui/icons-material/Menu";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useNavigate } from "react-router-dom";
-import { swError, swDeleteConfirm, swSuccess } from "../utils/swal.jsx";
+import { swError, swDeleteConfirm, swSuccess, swValidation } from "../utils/swal.jsx";
 import { API_BASE, ADMIN_BASE_PATH } from "../utils/api.jsx";
+import { CATEGORY_LABELS, ALL_PRODUCTS } from "../data/Products.js";
+import PasswordField from "../components/PasswordField.jsx";
+import { isValidEmail } from "../utils/validation.js";
 
 const DRAWER_WIDTH = 240;
 
@@ -36,6 +42,27 @@ export default function AdminDashboard() {
   const [payments, setPayments] = useState([]);
   const [paymentSummary, setPaymentSummary] = useState({});
   const [contacts, setContacts] = useState([]);
+  const [comments, setComments] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [productForm, setProductForm] = useState({
+    category: CATEGORY_LABELS[0],
+    customCategory: "",
+    name: "",
+    desc: "",
+    price: "",
+    image: "",
+  });
+  const [addingProduct, setAddingProduct] = useState(false);
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [savingProductEdit, setSavingProductEdit] = useState(false);
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [paymentSearch, setPaymentSearch] = useState("");
+  const [paymentStatusFilter, setPaymentStatusFilter] = useState("all");
+  const [productSearch, setProductSearch] = useState("");
+  const [userSearch, setUserSearch] = useState("");
+  const [newAdmin, setNewAdmin] = useState({ name: "", email: "", password: "" });
+  const [creatingAdmin, setCreatingAdmin] = useState(false);
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -50,6 +77,8 @@ export default function AdminDashboard() {
     if (tab === "orders") fetchOrders();
     else if (tab === "payments") fetchPayments();
     else if (tab === "contacts") fetchContacts();
+    else if (tab === "comments") fetchComments();
+    else if (tab === "products") fetchProducts();
     else if (tab === "users") fetchUsers();
     else fetchStats();
   }, [tab]);
@@ -83,6 +112,22 @@ export default function AdminDashboard() {
     try {
       const r = await axios.get(`${API_BASE}/api/contact/admin/all`, authHeaders);
       setContacts(r.data);
+    } catch {} finally { setLoading(false); }
+  };
+
+  const fetchComments = async () => {
+    setLoading(true);
+    try {
+      const r = await axios.get(`${API_BASE}/api/reviews/admin/all`, authHeaders);
+      setComments(r.data);
+    } catch {} finally { setLoading(false); }
+  };
+
+  const fetchProducts = async () => {
+    setLoading(true);
+    try {
+      const r = await axios.get(`${API_BASE}/api/products`);
+      setProducts(Array.isArray(r.data) ? r.data : []);
     } catch {} finally { setLoading(false); }
   };
 
@@ -124,6 +169,244 @@ export default function AdminDashboard() {
     } catch { swError("Update Failed", "Could not update contact status. Please try again."); }
   };
 
+  const toggleCommentVisibility = async (id, nextApproved) => {
+    try {
+      const r = await axios.put(
+        `${API_BASE}/api/reviews/admin/${id}/status`,
+        { isApproved: nextApproved },
+        authHeaders
+      );
+      setComments((prev) =>
+        prev.map((c) => (c._id === id ? r.data.review || { ...c, isApproved: nextApproved } : c))
+      );
+      swSuccess(
+        "Comment Updated",
+        nextApproved ? "Comment is now visible on About page." : "Comment hidden from About page.",
+        1500
+      );
+    } catch {
+      swError("Update Failed", "Could not update comment visibility. Please try again.");
+    }
+  };
+
+  const deleteComment = async (id, authorName) => {
+    const result = await swDeleteConfirm(`comment by "${authorName}"`);
+    if (!result.isConfirmed) return;
+    try {
+      await axios.delete(`${API_BASE}/api/reviews/admin/${id}`, authHeaders);
+      setComments((prev) => prev.filter((c) => c._id !== id));
+      swSuccess("Deleted", "Comment removed permanently.", 1500);
+    } catch {
+      swError("Delete Failed", "Could not delete comment. Please try again.");
+    }
+  };
+
+  const handleProductImageUpload = (e, onLoaded) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      swValidation("Please select a valid image file.");
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 600;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext("2d");
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        if (onLoaded) {
+          onLoaded(dataUrl);
+        } else {
+          setProductForm((prev) => ({ ...prev, image: dataUrl }));
+        }
+      };
+      img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const openEditProduct = (p) => {
+    const isKnown = CATEGORY_LABELS.includes(p.category);
+    setEditingProduct({
+      _id: p._id,
+      category: isKnown ? p.category : "__custom__",
+      customCategory: isKnown ? "" : p.category || "",
+      name: p.name || "",
+      desc: p.desc || "",
+      price: String(p.price ?? ""),
+      image: p.image || "",
+      inStock: p.inStock !== false,
+    });
+  };
+
+  const handleSaveProductEdit = async () => {
+    if (!editingProduct) return;
+    const resolvedCategory =
+      editingProduct.category === "__custom__"
+        ? editingProduct.customCategory.trim()
+        : editingProduct.category;
+    const name = editingProduct.name.trim();
+    const desc = editingProduct.desc.trim();
+    const image = editingProduct.image.trim();
+    const price = Number(editingProduct.price);
+
+    if (!resolvedCategory || !name || !desc || !image || !Number.isFinite(price) || price <= 0) {
+      swValidation("Please enter valid category, title, description, price, and image.");
+      return;
+    }
+
+    setSavingProductEdit(true);
+    try {
+      const r = await axios.put(
+        `${API_BASE}/api/products/${editingProduct._id}`,
+        {
+          category: resolvedCategory,
+          name,
+          desc,
+          price,
+          image,
+          inStock: editingProduct.inStock,
+        },
+        authHeaders
+      );
+      if (r.data?.product) {
+        setProducts((prev) =>
+          prev.map((item) => (item._id === editingProduct._id ? r.data.product : item))
+        );
+      }
+      setEditingProduct(null);
+      swSuccess("Product Updated", `"${name}" has been updated.`, 1500);
+    } catch (err) {
+      swError("Update Failed", err.response?.data?.message || "Could not update product.");
+    } finally {
+      setSavingProductEdit(false);
+    }
+  };
+
+  const toggleProductStock = async (p) => {
+    const nextInStock = p.inStock === false;
+    try {
+      const r = await axios.put(
+        `${API_BASE}/api/products/${p._id}`,
+        { inStock: nextInStock },
+        authHeaders
+      );
+      if (r.data?.product) {
+        setProducts((prev) =>
+          prev.map((item) => (item._id === p._id ? r.data.product : item))
+        );
+      }
+    } catch {
+      swError("Update Failed", "Could not update stock status.");
+    }
+  };
+
+  const handleCreateAdmin = async (e) => {
+    e.preventDefault();
+    const name = newAdmin.name.trim();
+    const email = newAdmin.email.trim().toLowerCase();
+    const password = newAdmin.password;
+
+    if (!name || !email || !password) {
+      swValidation("Name, email, and password are required.");
+      return;
+    }
+    if (!isValidEmail(email)) {
+      swValidation("Please enter a valid admin email address.");
+      return;
+    }
+    if (password.length < 6) {
+      swValidation("Password must be at least 6 characters long.");
+      return;
+    }
+
+    setCreatingAdmin(true);
+    try {
+      await axios.post(
+        `${API_BASE}/api/admin/create-admin`,
+        { name, email, password },
+        authHeaders
+      );
+      setNewAdmin({ name: "", email: "", password: "" });
+      swSuccess("Admin Created 🔐", `${name} can now log in as admin.`, 1800);
+    } catch (err) {
+      swError("Failed", err.response?.data?.message || "Could not create admin account.");
+    } finally {
+      setCreatingAdmin(false);
+    }
+  };
+
+  const handleAddProduct = async (e) => {
+    e.preventDefault();
+    const resolvedCategory =
+      productForm.category === "__custom__"
+        ? productForm.customCategory.trim()
+        : productForm.category;
+    const title = productForm.name.trim();
+    const description = productForm.desc.trim();
+    const image = productForm.image.trim();
+    const price = Number(productForm.price);
+
+    if (!resolvedCategory || !title || !description || !image || !productForm.price) {
+      swValidation("Please fill in category, title, description, price, and image.");
+      return;
+    }
+    if (!Number.isFinite(price) || price <= 0) {
+      swValidation("Price must be a valid positive number.");
+      return;
+    }
+
+    setAddingProduct(true);
+    try {
+      const r = await axios.post(
+        `${API_BASE}/api/products`,
+        {
+          category: resolvedCategory,
+          name: title,
+          desc: description,
+          price,
+          image,
+        },
+        authHeaders
+      );
+      if (r.data?.product) {
+        setProducts((prev) => [r.data.product, ...prev]);
+      }
+      setProductForm({
+        category: CATEGORY_LABELS[0],
+        customCategory: "",
+        name: "",
+        desc: "",
+        price: "",
+        image: "",
+      });
+      swSuccess("Product Added! 💊", `"${title}" is now live in ${resolvedCategory}.`, 1800);
+    } catch (err) {
+      swError("Add Failed", err.response?.data?.message || "Could not add product. Please try again.");
+    } finally {
+      setAddingProduct(false);
+    }
+  };
+
+  const deleteProduct = async (id, productName) => {
+    const result = await swDeleteConfirm(`product "${productName}"`);
+    if (!result.isConfirmed) return;
+    try {
+      await axios.delete(`${API_BASE}/api/products/${id}`, authHeaders);
+      setProducts((prev) => prev.filter((p) => p._id !== id));
+      swSuccess("Deleted", "Product removed.", 1500);
+    } catch {
+      swError("Delete Failed", "Could not delete product. Please try again.");
+    }
+  };
+
   const deleteUser = async (id, userName) => {
     const result = await swDeleteConfirm(`user "${userName}"`);
     if (!result.isConfirmed) return;
@@ -142,6 +425,8 @@ export default function AdminDashboard() {
     { id: "orders", label: "Orders", icon: <ShoppingCartIcon /> },
     { id: "payments", label: "Payments", icon: <PaymentIcon /> },
     { id: "contacts", label: "Contact Forms", icon: <ContactMailIcon /> },
+    { id: "comments", label: "Comments", icon: <CommentIcon /> },
+    { id: "products", label: "Products", icon: <Inventory2Icon /> },
     { id: "users", label: "Users", icon: <PeopleIcon /> },
   ];
 
@@ -214,7 +499,9 @@ export default function AdminDashboard() {
             <Typography variant="h6" fontWeight={700} sx={{ textTransform: "capitalize" }}>
               {tab === "dashboard" ? "📊 Dashboard" : tab === "orders" ? "📦 Orders" :
                tab === "payments" ? "💳 Payments" :
-               tab === "contacts" ? "📬 Contact Forms" : "👥 Users"}
+               tab === "contacts" ? "📬 Contact Forms" :
+               tab === "comments" ? "💬 Comments" :
+               tab === "products" ? "💊 Products" : "👥 Users"}
             </Typography>
             <Box sx={{ flexGrow: 1 }} />
             <Avatar sx={{ bgcolor: "#00897b", width: 36, height: 36, fontSize: 14 }}>
@@ -230,10 +517,12 @@ export default function AdminDashboard() {
               <Typography variant="h5" fontWeight={800} sx={{ mb: 3 }}>
                 Welcome back, {user?.name?.split(" ")[0]}! 👋
               </Typography>
-              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(4,1fr)" }, gap: 2, mb: 4 }}>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(3,1fr)", lg: "repeat(6,1fr)" }, gap: 2, mb: 4 }}>
                 <StatCard label="Total Users" value={stats.totalUsers} color="#1976d2" icon="👥" />
                 <StatCard label="Total Orders" value={stats.totalOrders} color="#00897b" icon="📦" />
                 <StatCard label="New Messages" value={stats.newContacts} color="#f57c00" icon="📬" />
+                <StatCard label="Comments" value={stats.totalReviews} color="#0097a7" icon="💬" />
+                <StatCard label="Custom Products" value={stats.totalProducts} color="#2e7d32" icon="💊" />
                 <StatCard label="Revenue (₹)" value={stats.totalRevenue} color="#7b1fa2" icon="💰" />
               </Box>
               <Box sx={{ display: "flex", gap: 2, flexWrap: "wrap" }}>
@@ -250,8 +539,42 @@ export default function AdminDashboard() {
           )}
 
           {/* ---- Orders ---- */}
-          {tab === "orders" && (
+          {tab === "orders" && (() => {
+            const q = orderSearch.trim().toLowerCase();
+            const filteredOrders = orders.filter((order) => {
+              const matchesStatus = orderStatusFilter === "all" || order.orderStatus === orderStatusFilter;
+              const matchesQuery =
+                !q ||
+                order._id.toLowerCase().includes(q) ||
+                (order.user?.name || "").toLowerCase().includes(q) ||
+                (order.user?.email || "").toLowerCase().includes(q);
+              return matchesStatus && matchesQuery;
+            });
+            return (
             <Box>
+              <Box sx={{ display: "flex", gap: 2, mb: 2, flexWrap: "wrap" }}>
+                <TextField
+                  size="small"
+                  placeholder="Search order ID, user name or email..."
+                  value={orderSearch}
+                  onChange={(e) => setOrderSearch(e.target.value)}
+                  sx={{ bgcolor: "white", minWidth: { xs: "100%", sm: 260 } }}
+                />
+                <TextField
+                  select
+                  size="small"
+                  label="Order Status"
+                  value={orderStatusFilter}
+                  onChange={(e) => setOrderStatusFilter(e.target.value)}
+                  sx={{ bgcolor: "white", minWidth: 160 }}
+                >
+                  <MenuItem value="all">All Statuses</MenuItem>
+                  {ORDER_STATUSES.map((s) => (
+                    <MenuItem key={s} value={s}>{s}</MenuItem>
+                  ))}
+                </TextField>
+              </Box>
+
               {loading ? <CircularProgress sx={{ color: "#00897b", mt: 4 }} /> : (
                 <TableContainer component={Paper} sx={{ borderRadius: 3, overflowX: "auto" }}>
                   <Table size="small">
@@ -263,7 +586,7 @@ export default function AdminDashboard() {
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {orders.map((order) => (
+                      {filteredOrders.map((order) => (
                         <TableRow key={order._id} hover>
                           <TableCell sx={{ fontSize: 11 }}>#{order._id.slice(-6).toUpperCase()}</TableCell>
                           <TableCell>
@@ -290,7 +613,7 @@ export default function AdminDashboard() {
                           </TableCell>
                         </TableRow>
                       ))}
-                      {orders.length === 0 && (
+                      {filteredOrders.length === 0 && (
                         <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4, color: "#888" }}>
                           No orders found
                         </TableCell></TableRow>
@@ -300,10 +623,22 @@ export default function AdminDashboard() {
                 </TableContainer>
               )}
             </Box>
-          )}
+            );
+          })()}
 
           {/* ---- Payments ---- */}
-          {tab === "payments" && (
+          {tab === "payments" && (() => {
+            const pq = paymentSearch.trim().toLowerCase();
+            const filteredPayments = payments.filter((p) => {
+              const matchesStatus = paymentStatusFilter === "all" || p.status === paymentStatusFilter;
+              const matchesQuery =
+                !pq ||
+                (p.transactionId || "").toLowerCase().includes(pq) ||
+                (p.user?.name || "").toLowerCase().includes(pq) ||
+                (p.user?.email || "").toLowerCase().includes(pq);
+              return matchesStatus && matchesQuery;
+            });
+            return (
             <Box>
               <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr 1fr", md: "repeat(5,1fr)" }, gap: 2, mb: 3 }}>
                 <StatCard label="Collected (₹)" value={paymentSummary.totalCollected ?? 0} color="#00897b" icon="💰" />
@@ -311,6 +646,29 @@ export default function AdminDashboard() {
                 <StatCard label="Pending / Init" value={paymentSummary.pendingCount ?? 0} color="#ed6c02" icon="⏳" />
                 <StatCard label="Failed" value={paymentSummary.failedCount ?? 0} color="#d32f2f" icon="❌" />
                 <StatCard label="Refunded" value={paymentSummary.refundedCount ?? 0} color="#616161" icon="↩️" />
+              </Box>
+
+              <Box sx={{ display: "flex", gap: 2, mb: 2, flexWrap: "wrap" }}>
+                <TextField
+                  size="small"
+                  placeholder="Search transaction ID or customer..."
+                  value={paymentSearch}
+                  onChange={(e) => setPaymentSearch(e.target.value)}
+                  sx={{ bgcolor: "white", minWidth: { xs: "100%", sm: 260 } }}
+                />
+                <TextField
+                  select
+                  size="small"
+                  label="Payment Status"
+                  value={paymentStatusFilter}
+                  onChange={(e) => setPaymentStatusFilter(e.target.value)}
+                  sx={{ bgcolor: "white", minWidth: 160 }}
+                >
+                  <MenuItem value="all">All Statuses</MenuItem>
+                  {["initiated", ...GATEWAY_PAYMENT_STATUSES].map((s) => (
+                    <MenuItem key={s} value={s}>{s}</MenuItem>
+                  ))}
+                </TextField>
               </Box>
 
               {loading ? <CircularProgress sx={{ color: "#00897b", mt: 4 }} /> : (
@@ -324,7 +682,7 @@ export default function AdminDashboard() {
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {payments.map((p) => (
+                      {filteredPayments.map((p) => (
                         <TableRow key={p._id} hover>
                           <TableCell sx={{ fontSize: 11 }}>
                             <code>{p.transactionId}</code>
@@ -381,7 +739,7 @@ export default function AdminDashboard() {
                           </TableCell>
                         </TableRow>
                       ))}
-                      {payments.length === 0 && (
+                      {filteredPayments.length === 0 && (
                         <TableRow><TableCell colSpan={9} align="center" sx={{ py: 4, color: "#888" }}>
                           No payment records found
                         </TableCell></TableRow>
@@ -391,7 +749,8 @@ export default function AdminDashboard() {
                 </TableContainer>
               )}
             </Box>
-          )}
+            );
+          })()}
 
           {/* ---- Contacts ---- */}
           {tab === "contacts" && (
@@ -441,9 +800,488 @@ export default function AdminDashboard() {
             </Box>
           )}
 
-          {/* ---- Users ---- */}
-          {tab === "users" && (
+          {/* ---- Comments ---- */}
+          {tab === "comments" && (
             <Box>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(3,1fr)" }, gap: 2, mb: 3 }}>
+                <StatCard label="Total Comments" value={comments.length} color="#00897b" icon="💬" />
+                <StatCard
+                  label="Visible"
+                  value={comments.filter((c) => c.isApproved !== false).length}
+                  color="#2e7d32"
+                  icon="✅"
+                />
+                <StatCard
+                  label="Hidden"
+                  value={comments.filter((c) => c.isApproved === false).length}
+                  color="#d32f2f"
+                  icon="🙈"
+                />
+              </Box>
+
+              {loading ? <CircularProgress sx={{ color: "#00897b", mt: 4 }} /> : (
+                <TableContainer component={Paper} sx={{ borderRadius: 3, overflowX: "auto" }}>
+                  <Table size="small">
+                    <TableHead sx={{ bgcolor: "#004d40" }}>
+                      <TableRow>
+                        {["Author", "Rating", "Comment", "Status", "Date", "Actions"].map((h) => (
+                          <TableCell key={h} sx={{ color: "white", fontWeight: 700 }}>{h}</TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {comments.map((c) => {
+                        const visible = c.isApproved !== false;
+                        return (
+                          <TableRow key={c._id} hover>
+                            <TableCell>
+                              <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{c.name}</Typography>
+                              {c.user?.email && (
+                                <Typography sx={{ fontSize: 11, color: "#888" }}>{c.user.email}</Typography>
+                              )}
+                            </TableCell>
+                            <TableCell sx={{ fontSize: 13, whiteSpace: "nowrap" }}>
+                              {"⭐".repeat(Math.min(5, Math.max(1, c.rating || 5)))} ({c.rating || 5})
+                            </TableCell>
+                            <TableCell sx={{ fontSize: 12, maxWidth: 320 }}>
+                              <Typography sx={{ fontSize: 12, whiteSpace: "normal", wordBreak: "break-word" }}>
+                                {c.comment}
+                              </Typography>
+                            </TableCell>
+                            <TableCell>
+                              <Chip
+                                label={visible ? "Visible" : "Hidden"}
+                                color={visible ? "success" : "default"}
+                                size="small"
+                              />
+                            </TableCell>
+                            <TableCell sx={{ fontSize: 11, whiteSpace: "nowrap" }}>
+                              {new Date(c.createdAt).toLocaleDateString("en-IN")}
+                            </TableCell>
+                            <TableCell>
+                              <Box sx={{ display: "flex", gap: 1, flexWrap: "nowrap" }}>
+                                <Button
+                                  size="small"
+                                  variant="outlined"
+                                  color={visible ? "warning" : "success"}
+                                  onClick={() => toggleCommentVisibility(c._id, !visible)}
+                                  sx={{ fontSize: 11 }}
+                                >
+                                  {visible ? "Hide" : "Show"}
+                                </Button>
+                                <Button
+                                  size="small"
+                                  color="error"
+                                  variant="outlined"
+                                  onClick={() => deleteComment(c._id, c.name)}
+                                  sx={{ fontSize: 11 }}
+                                >
+                                  Delete
+                                </Button>
+                              </Box>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
+                      {comments.length === 0 && (
+                        <TableRow><TableCell colSpan={6} align="center" sx={{ py: 4, color: "#888" }}>
+                          No comments found
+                        </TableCell></TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+            </Box>
+          )}
+
+          {/* ---- Products ---- */}
+          {tab === "products" && (() => {
+            const prodQ = productSearch.trim().toLowerCase();
+            const filteredProductsList = products.filter(
+              (p) =>
+                !prodQ ||
+                (p.name || "").toLowerCase().includes(prodQ) ||
+                (p.category || "").toLowerCase().includes(prodQ) ||
+                (p.desc || "").toLowerCase().includes(prodQ)
+            );
+            return (
+            <Box>
+              <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "repeat(2,1fr)" }, gap: 2, mb: 3 }}>
+                <StatCard label="Admin-Added Products" value={products.length} color="#00897b" icon="➕" />
+                <StatCard label="Built-in Catalog" value={ALL_PRODUCTS.length} color="#1976d2" icon="💊" />
+              </Box>
+
+              <Paper sx={{ p: { xs: 2, md: 3 }, borderRadius: 3, mb: 3 }}>
+                <Typography variant="h6" fontWeight={800} sx={{ color: "#00695c", mb: 2 }}>
+                  ➕ Add New Product
+                </Typography>
+                <Box
+                  component="form"
+                  onSubmit={handleAddProduct}
+                  sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr" }, gap: 2 }}
+                >
+                  <TextField
+                    select
+                    label="Category"
+                    size="small"
+                    fullWidth
+                    value={productForm.category}
+                    onChange={(e) => setProductForm({ ...productForm, category: e.target.value })}
+                  >
+                    {CATEGORY_LABELS.map((cat) => (
+                      <MenuItem key={cat} value={cat}>
+                        {cat}
+                      </MenuItem>
+                    ))}
+                    <MenuItem value="__custom__">+ Custom Category</MenuItem>
+                  </TextField>
+
+                  {productForm.category === "__custom__" ? (
+                    <TextField
+                      label="Custom Category Name"
+                      size="small"
+                      fullWidth
+                      value={productForm.customCategory}
+                      onChange={(e) => setProductForm({ ...productForm, customCategory: e.target.value })}
+                    />
+                  ) : (
+                    <TextField
+                      label="Product Title"
+                      size="small"
+                      fullWidth
+                      value={productForm.name}
+                      onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                    />
+                  )}
+
+                  {productForm.category === "__custom__" && (
+                    <TextField
+                      label="Product Title"
+                      size="small"
+                      fullWidth
+                      value={productForm.name}
+                      onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                    />
+                  )}
+
+                  <TextField
+                    label="Price (₹)"
+                    type="number"
+                    size="small"
+                    fullWidth
+                    inputProps={{ min: 1, step: "any" }}
+                    value={productForm.price}
+                    onChange={(e) => setProductForm({ ...productForm, price: e.target.value })}
+                  />
+
+                  <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+                    <TextField
+                      label="Image URL or /path (e.g. /2.png)"
+                      size="small"
+                      fullWidth
+                      value={productForm.image}
+                      onChange={(e) => setProductForm({ ...productForm, image: e.target.value })}
+                    />
+                    <Button variant="outlined" component="label" size="small" sx={{ whiteSpace: "nowrap", py: 0.9 }}>
+                      Upload
+                      <input type="file" hidden accept="image/*" onChange={handleProductImageUpload} />
+                    </Button>
+                  </Box>
+
+                  <TextField
+                    label="Description"
+                    size="small"
+                    fullWidth
+                    multiline
+                    rows={2}
+                    sx={{ gridColumn: { md: "1 / -1" } }}
+                    value={productForm.desc}
+                    onChange={(e) => setProductForm({ ...productForm, desc: e.target.value })}
+                  />
+
+                  {productForm.image && (
+                    <Box sx={{ display: "flex", alignItems: "center", gap: 2, gridColumn: { md: "1 / -1" } }}>
+                      <img
+                        src={productForm.image}
+                        alt="Preview"
+                        style={{
+                          width: 64,
+                          height: 64,
+                          objectFit: "contain",
+                          borderRadius: 8,
+                          border: "1px solid #ddd",
+                          background: "#f9f9f9",
+                          padding: 4,
+                        }}
+                      />
+                      <Typography variant="caption" color="text.secondary">
+                        Image Preview
+                      </Typography>
+                    </Box>
+                  )}
+
+                  <Box sx={{ gridColumn: { md: "1 / -1" } }}>
+                    <Button
+                      type="submit"
+                      variant="contained"
+                      disabled={addingProduct}
+                      sx={{ bgcolor: "#00897b", fontWeight: 700, px: 4, "&:hover": { bgcolor: "#00695c" } }}
+                    >
+                      {addingProduct ? "Adding..." : "➕ Add Product"}
+                    </Button>
+                  </Box>
+                </Box>
+              </Paper>
+
+              <Box sx={{ mb: 2 }}>
+                <TextField
+                  size="small"
+                  placeholder="Search added products by title, category, or description..."
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  sx={{ bgcolor: "white", minWidth: { xs: "100%", sm: 320 } }}
+                />
+              </Box>
+
+              {loading ? <CircularProgress sx={{ color: "#00897b", mt: 4 }} /> : (
+                <TableContainer component={Paper} sx={{ borderRadius: 3, overflowX: "auto" }}>
+                  <Table size="small">
+                    <TableHead sx={{ bgcolor: "#004d40" }}>
+                      <TableRow>
+                        {["Image", "Title", "Category", "Description", "Price", "Stock", "Added", "Actions"].map((h) => (
+                          <TableCell key={h} sx={{ color: "white", fontWeight: 700 }}>{h}</TableCell>
+                        ))}
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {filteredProductsList.map((p) => {
+                        const inStock = p.inStock !== false;
+                        return (
+                        <TableRow key={p._id} hover>
+                          <TableCell>
+                            <img
+                              src={p.image}
+                              alt={p.name}
+                              style={{ width: 44, height: 44, objectFit: "contain", borderRadius: 6, background: "#f8fffe" }}
+                            />
+                          </TableCell>
+                          <TableCell sx={{ fontSize: 13, fontWeight: 600 }}>{p.name}</TableCell>
+                          <TableCell><Chip label={p.category} size="small" /></TableCell>
+                          <TableCell sx={{ fontSize: 12, maxWidth: 240 }}>{p.desc}</TableCell>
+                          <TableCell sx={{ fontWeight: 700, color: "#00695c" }}>₹{p.price}</TableCell>
+                          <TableCell>
+                            <Chip
+                              label={inStock ? "In Stock" : "Out of Stock"}
+                              color={inStock ? "success" : "error"}
+                              size="small"
+                              onClick={() => toggleProductStock(p)}
+                              sx={{ cursor: "pointer" }}
+                            />
+                          </TableCell>
+                          <TableCell sx={{ fontSize: 11, whiteSpace: "nowrap" }}>
+                            {p.createdAt ? new Date(p.createdAt).toLocaleDateString("en-IN") : "—"}
+                          </TableCell>
+                          <TableCell>
+                            <Box sx={{ display: "flex", gap: 1, flexWrap: "nowrap" }}>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => openEditProduct(p)}
+                                sx={{ fontSize: 11 }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                size="small"
+                                color="error"
+                                variant="outlined"
+                                onClick={() => deleteProduct(p._id, p.name)}
+                                sx={{ fontSize: 11 }}
+                              >
+                                Delete
+                              </Button>
+                            </Box>
+                          </TableCell>
+                        </TableRow>
+                        );
+                      })}
+                      {filteredProductsList.length === 0 && (
+                        <TableRow><TableCell colSpan={8} align="center" sx={{ py: 4, color: "#888" }}>
+                          No custom products added yet
+                        </TableCell></TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+              )}
+
+              <Dialog open={Boolean(editingProduct)} onClose={() => setEditingProduct(null)} maxWidth="sm" fullWidth>
+                <DialogTitle sx={{ fontWeight: 800, color: "#00695c" }}>Edit Product</DialogTitle>
+                <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: "12px !important" }}>
+                  {editingProduct && (
+                    <>
+                      <TextField
+                        select
+                        label="Category"
+                        size="small"
+                        fullWidth
+                        value={editingProduct.category}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, category: e.target.value })}
+                      >
+                        {CATEGORY_LABELS.map((cat) => (
+                          <MenuItem key={cat} value={cat}>{cat}</MenuItem>
+                        ))}
+                        <MenuItem value="__custom__">+ Custom Category</MenuItem>
+                      </TextField>
+                      {editingProduct.category === "__custom__" && (
+                        <TextField
+                          label="Custom Category Name"
+                          size="small"
+                          fullWidth
+                          value={editingProduct.customCategory}
+                          onChange={(e) => setEditingProduct({ ...editingProduct, customCategory: e.target.value })}
+                        />
+                      )}
+                      <TextField
+                        label="Product Title"
+                        size="small"
+                        fullWidth
+                        value={editingProduct.name}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                      />
+                      <TextField
+                        label="Price (₹)"
+                        type="number"
+                        size="small"
+                        fullWidth
+                        inputProps={{ min: 1, step: "any" }}
+                        value={editingProduct.price}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, price: e.target.value })}
+                      />
+                      <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
+                        <TextField
+                          label="Image URL or /path"
+                          size="small"
+                          fullWidth
+                          value={editingProduct.image}
+                          onChange={(e) => setEditingProduct({ ...editingProduct, image: e.target.value })}
+                        />
+                        <Button variant="outlined" component="label" size="small" sx={{ whiteSpace: "nowrap", py: 0.9 }}>
+                          Upload
+                          <input
+                            type="file"
+                            hidden
+                            accept="image/*"
+                            onChange={(e) =>
+                              handleProductImageUpload(e, (dataUrl) =>
+                                setEditingProduct((prev) => ({ ...prev, image: dataUrl }))
+                              )
+                            }
+                          />
+                        </Button>
+                      </Box>
+                      <TextField
+                        label="Description"
+                        size="small"
+                        fullWidth
+                        multiline
+                        rows={2}
+                        value={editingProduct.desc}
+                        onChange={(e) => setEditingProduct({ ...editingProduct, desc: e.target.value })}
+                      />
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            checked={editingProduct.inStock}
+                            onChange={(e) => setEditingProduct({ ...editingProduct, inStock: e.target.checked })}
+                            color="success"
+                          />
+                        }
+                        label={editingProduct.inStock ? "In Stock" : "Out of Stock"}
+                      />
+                    </>
+                  )}
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                  <Button onClick={() => setEditingProduct(null)}>Cancel</Button>
+                  <Button
+                    variant="contained"
+                    disabled={savingProductEdit}
+                    onClick={handleSaveProductEdit}
+                    sx={{ bgcolor: "#00897b", "&:hover": { bgcolor: "#00695c" } }}
+                  >
+                    {savingProductEdit ? "Saving..." : "Save Changes"}
+                  </Button>
+                </DialogActions>
+              </Dialog>
+            </Box>
+            );
+          })()}
+
+          {/* ---- Users ---- */}
+          {tab === "users" && (() => {
+            const uq = userSearch.trim().toLowerCase();
+            const filteredUsers = users.filter(
+              (u) =>
+                !uq ||
+                (u.name || "").toLowerCase().includes(uq) ||
+                (u.email || "").toLowerCase().includes(uq)
+            );
+            return (
+            <Box>
+              <Paper sx={{ p: { xs: 2, md: 3 }, borderRadius: 3, mb: 3 }}>
+                <Typography variant="subtitle1" fontWeight={800} sx={{ color: "#00695c", mb: 2 }}>
+                  🔐 Create New Admin Account
+                </Typography>
+                <Box
+                  component="form"
+                  onSubmit={handleCreateAdmin}
+                  sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", md: "1fr 1fr 1fr auto" }, gap: 2, alignItems: "center" }}
+                >
+                  <TextField
+                    label="Admin Name"
+                    size="small"
+                    fullWidth
+                    value={newAdmin.name}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, name: e.target.value })}
+                  />
+                  <TextField
+                    label="Admin Email"
+                    type="email"
+                    size="small"
+                    fullWidth
+                    value={newAdmin.email}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, email: e.target.value })}
+                  />
+                  <PasswordField
+                    label="Password (6+ chars)"
+                    size="small"
+                    fullWidth
+                    value={newAdmin.password}
+                    onChange={(e) => setNewAdmin({ ...newAdmin, password: e.target.value })}
+                  />
+                  <Button
+                    type="submit"
+                    variant="contained"
+                    disabled={creatingAdmin}
+                    sx={{ bgcolor: "#00897b", fontWeight: 700, px: 3, py: 1, "&:hover": { bgcolor: "#00695c" } }}
+                  >
+                    {creatingAdmin ? "Creating..." : "Create Admin"}
+                  </Button>
+                </Box>
+              </Paper>
+
+              <Box sx={{ mb: 2 }}>
+                <TextField
+                  size="small"
+                  placeholder="Search customers by name or email..."
+                  value={userSearch}
+                  onChange={(e) => setUserSearch(e.target.value)}
+                  sx={{ bgcolor: "white", minWidth: { xs: "100%", sm: 280 } }}
+                />
+              </Box>
+
               {loading ? <CircularProgress sx={{ color: "#00897b", mt: 4 }} /> : (
                 <TableContainer component={Paper} sx={{ borderRadius: 3, overflowX: "auto" }}>
                   <Table size="small">
@@ -455,7 +1293,7 @@ export default function AdminDashboard() {
                       </TableRow>
                     </TableHead>
                     <TableBody>
-                      {users.map((u) => (
+                      {filteredUsers.map((u) => (
                         <TableRow key={u._id} hover>
                           <TableCell>
                             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
@@ -476,7 +1314,7 @@ export default function AdminDashboard() {
                           </TableCell>
                         </TableRow>
                       ))}
-                      {users.length === 0 && (
+                      {filteredUsers.length === 0 && (
                         <TableRow><TableCell colSpan={5} align="center" sx={{ py: 4, color: "#888" }}>
                           No users found
                         </TableCell></TableRow>
@@ -486,7 +1324,8 @@ export default function AdminDashboard() {
                 </TableContainer>
               )}
             </Box>
-          )}
+            );
+          })()}
         </Box>
       </Box>
     </Box>

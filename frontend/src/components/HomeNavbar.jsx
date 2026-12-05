@@ -10,7 +10,9 @@ import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { swLogout, swLoginRequired } from "../utils/swal.jsx";
-import { ALL_PRODUCTS } from "../data/Products.js";
+import axios from "axios";
+import { API_BASE } from "../utils/api.jsx";
+import { ALL_PRODUCTS, normalizeCustomProduct } from "../data/Products.js";
 
 export { ALL_PRODUCTS };
 
@@ -19,7 +21,19 @@ export default function HomeNavbar() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
+  const [customProducts, setCustomProducts] = useState([]);
   const [showResults, setShowResults] = useState(false);
+
+  useEffect(() => {
+    axios
+      .get(`${API_BASE}/api/products`)
+      .then((res) => {
+        if (Array.isArray(res.data)) {
+          setCustomProducts(res.data.map(normalizeCustomProduct));
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef(null);
   const navigate = useNavigate();
@@ -35,7 +49,8 @@ export default function HomeNavbar() {
   const handleSearch = (value) => {
     setSearchQuery(value);
     if (!value.trim()) { setSearchResults([]); setShowResults(false); return; }
-    const results = ALL_PRODUCTS.filter((p) =>
+    const pool = [...customProducts, ...ALL_PRODUCTS];
+    const results = pool.filter((p) =>
       p.name.toLowerCase().includes(value.toLowerCase()) ||
       p.desc.toLowerCase().includes(value.toLowerCase())
     );

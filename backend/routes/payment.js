@@ -3,6 +3,7 @@ const crypto = require("crypto");
 const Order = require("../models/Order");
 const Payment = require("../models/Payment");
 const { protect, adminOnly } = require("../middleware/auth");
+const { resolveVerifiedOrderItems } = require("../utils/priceCatalog");
 
 const router = express.Router();
 
@@ -13,21 +14,6 @@ const PAYMENT_TO_ORDER_STATUS = {
   failed: "failed",
   refunded: "refunded",
 };
-
-/**
- * Calculates total order amount in INR from validated line items.
- */
-function computeItemsTotal(items) {
-  if (!Array.isArray(items) || items.length === 0) return 0;
-  return items.reduce((sum, item) => {
-    const price = Number(item.price);
-    const qty = Number(item.quantity);
-    if (!Number.isFinite(price) || price <= 0 || !Number.isFinite(qty) || qty <= 0) {
-      return NaN;
-    }
-    return sum + price * qty;
-  }, 0);
-}
 
 /**
  * Detects card network from card number prefix without storing full PAN.
@@ -82,10 +68,11 @@ router.post("/initiate", protect, async (req, res) => {
       return res.status(400).json({ message: "Payment method must be 'upi' or 'card'" });
     }
 
-    const totalAmount = computeItemsTotal(items);
-    if (!Number.isFinite(totalAmount) || totalAmount <= 0 || !shippingAddress?.name) {
+    if (!shippingAddress?.name) {
       return res.status(400).json({ message: "Valid cart items and shippingAddress are required" });
     }
+
+    const { items: verifiedItems, totalAmount } = await resolveVerifiedOrderItems(items);
 
     const transactionId = `MSPAY_${Date.now()}_${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
     const gatewayRef = `MOCKGW_${crypto.randomBytes(4).toString("hex").toUpperCase()}`;
@@ -104,7 +91,7 @@ router.post("/initiate", protect, async (req, res) => {
 
     const order = await Order.create({
       user: req.user.id,
-      items,
+      items: verifiedItems,
       totalAmount,
       paymentMethod,
       paymentStatus: "pending",
@@ -141,7 +128,7 @@ router.post("/initiate", protect, async (req, res) => {
       method: paymentMethod,
     });
   } catch (err) {
-    res.status(500).json({ message: "Failed to initiate payment", error: err.message });
+    res.status(err.statusCode || 500).json({ message: err.message || "Failed to initiate payment" });
   }
 });
 
