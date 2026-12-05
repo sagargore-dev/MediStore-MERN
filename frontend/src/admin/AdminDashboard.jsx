@@ -436,17 +436,17 @@ export default function AdminDashboard() {
   };
 
   const drawer = (
-    <Box sx={{ height: "100%", background: "#004d40", color: "white" }}>
-      <Box sx={{ p: 3, textAlign: "center" }}>
+    <Box sx={{ height: "100%", display: "flex", flexDirection: "column", background: "#004d40", color: "white" }}>
+      <Box sx={{ p: 2.5, textAlign: "center", flexShrink: 0 }}>
         <AdminPanelIcon />
         <Typography variant="h6" fontWeight={800} sx={{ mt: 1 }}>MediStore Admin</Typography>
         <Typography variant="caption" sx={{ color: "#80cbc4" }}>{user?.email}</Typography>
       </Box>
       <Divider sx={{ borderColor: "#00695c" }} />
-      <List>
+      <List sx={{ flex: 1, overflowY: "auto", py: 1 }}>
         {navItems.map((item) => (
           <ListItem button key={item.id} onClick={() => { setTab(item.id); setMobileOpen(false); }}
-            sx={{ mb: 0.5, mx: 1, borderRadius: 2, color: "white",
+            sx={{ mb: 0.5, mx: 1, borderRadius: 2, color: "white", width: "auto",
               bgcolor: tab === item.id ? "rgba(255,255,255,0.15)" : "transparent",
               "&:hover": { bgcolor: "rgba(255,255,255,0.1)" } }}>
             <ListItemIcon sx={{ color: tab === item.id ? "#80cbc4" : "rgba(255,255,255,0.7)", minWidth: 40 }}>
@@ -456,7 +456,7 @@ export default function AdminDashboard() {
           </ListItem>
         ))}
       </List>
-      <Box sx={{ position: "absolute", bottom: 0, left: 0, right: 0, p: 2 }}>
+      <Box sx={{ p: 2, borderTop: "1px solid #00695c", flexShrink: 0 }}>
         <Button fullWidth startIcon={<LogoutIcon />} onClick={handleLogout}
           sx={{ color: "#ef9a9a", "&:hover": { bgcolor: "rgba(239,154,154,0.1)" } }}>
           Logout
