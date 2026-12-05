@@ -6,21 +6,35 @@ import { useState } from "react";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import axios from "axios";
 import { API_BASE } from "../utils/api.jsx";
+import { isValidEmail, getEmailHelperText } from "../utils/validation.js";
 
 const Contact = () => {
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
+  const [emailTouched, setEmailTouched] = useState(false);
   const [loading, setLoading] = useState(false);
+  const emailError = getEmailHelperText(form.email, emailTouched);
 
   const handleSubmit = async () => {
-    if (!form.name || !form.email || !form.message) {
+    setEmailTouched(true);
+    if (!form.name.trim() || !form.email.trim() || !form.message.trim()) {
       swValidation("Name, Email and Message are required fields.");
+      return;
+    }
+    if (!isValidEmail(form.email)) {
+      swValidation("Please enter a valid email address.");
       return;
     }
     setLoading(true);
     try {
-      await axios.post(`${API_BASE}/api/contact`, form);
+      await axios.post(`${API_BASE}/api/contact`, {
+        ...form,
+        name: form.name.trim(),
+        email: form.email.trim().toLowerCase(),
+        message: form.message.trim(),
+      });
       swSuccess("Message Sent! ✉️", "Thank you for reaching out. We'll get back to you within 24 hours.");
       setForm({ name: "", email: "", phone: "", message: "" });
+      setEmailTouched(false);
     } catch (err) {
       swError("Failed to Send", "Something went wrong. Please try again or email us directly.");
     } finally {
@@ -50,7 +64,8 @@ const Contact = () => {
               <TextField label="Name" variant="outlined" size="small" fullWidth margin="normal"
                 value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               <TextField label="Email" variant="outlined" size="small" fullWidth type="email"
-                margin="normal" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+                margin="normal" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })}
+                onBlur={() => setEmailTouched(true)} error={Boolean(emailError)} helperText={emailError} />
               <TextField label="Phone" variant="outlined" size="small" fullWidth type="number"
                 margin="normal" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
               <TextField label="Message" variant="outlined" size="small" fullWidth type="text"

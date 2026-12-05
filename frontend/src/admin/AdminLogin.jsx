@@ -6,17 +6,23 @@ import { swSuccess, swError } from "../utils/swal.jsx";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { API_BASE, ADMIN_BASE_PATH } from "../utils/api.jsx";
+import PasswordField from "../components/PasswordField.jsx";
+import { isValidEmail, getEmailHelperText } from "../utils/validation.js";
 
 export default function AdminLogin() {
   const [email, setEmail] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const { login, hasJwtFormat } = useAuth();
   const navigate = useNavigate();
+  const emailError = getEmailHelperText(email, emailTouched);
 
   const handleAdminLogin = async () => {
+    setEmailTouched(true);
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) { swError("Missing Fields", "Please enter your admin email and password."); return; }
+    if (!isValidEmail(trimmedEmail)) { swError("Invalid Email", "Please enter a valid admin email address."); return; }
     setLoading(true);
     try {
       const res = await axios.post(
@@ -54,9 +60,11 @@ export default function AdminLogin() {
             <Typography variant="h5" fontWeight={800} sx={{ mt: 1 }}>Admin Panel</Typography>
             <Typography variant="body2" color="text.secondary">MediStore Administration</Typography>
           </Box>
-          <TextField label="Admin Email" fullWidth size="small" margin="normal"
-            value={email} onChange={(e) => setEmail(e.target.value)} />
-          <TextField label="Password" type="password" fullWidth size="small" margin="normal"
+          <TextField label="Admin Email" type="email" fullWidth size="small" margin="normal"
+            value={email} onChange={(e) => setEmail(e.target.value)}
+            onBlur={() => setEmailTouched(true)}
+            error={Boolean(emailError)} helperText={emailError} />
+          <PasswordField label="Password" fullWidth size="small" margin="normal"
             value={password} onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && handleAdminLogin()} />
           <Button fullWidth variant="contained" size="large" onClick={handleAdminLogin}

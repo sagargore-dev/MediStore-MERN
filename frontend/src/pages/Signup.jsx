@@ -9,6 +9,8 @@ import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import axios from "axios";
 import { API_BASE } from "../utils/api.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
+import PasswordField from "../components/PasswordField.jsx";
+import { isValidEmail, getEmailHelperText } from "../utils/validation.js";
 
 const Signup = () => {
   const navigate = useNavigate();
@@ -20,16 +22,19 @@ const Signup = () => {
   }, []);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [loading, setLoading] = useState(false);
+  const emailError = getEmailHelperText(email, emailTouched);
 
   const validate = () => {
+    setEmailTouched(true);
     if (!name.trim() || !email.trim() || !password || !confirm) {
       swValidation("All fields are required. Please fill in every field.");
       return false;
     }
-    if (!/\S+@\S+\.\S+/.test(email.trim())) {
+    if (!isValidEmail(email)) {
       swValidation("Please enter a valid email address.");
       return false;
     }
@@ -136,29 +141,31 @@ const Signup = () => {
             />
             <TextField
               label="Email"
+              type="email"
               variant="outlined"
               size="small"
               fullWidth
               margin="normal"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => setEmailTouched(true)}
+              error={Boolean(emailError)}
+              helperText={emailError}
             />
-            <TextField
+            <PasswordField
               label="Password"
               variant="outlined"
               size="small"
               fullWidth
-              type="password"
               margin="normal"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
-            <TextField
+            <PasswordField
               label="Confirm Password"
               variant="outlined"
               size="small"
               fullWidth
-              type="password"
               margin="normal"
               value={confirm}
               onChange={(e) => setConfirm(e.target.value)}

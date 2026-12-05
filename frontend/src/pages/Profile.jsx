@@ -10,6 +10,7 @@ import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext.jsx";
 import { API_BASE } from "../utils/api.jsx";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
+import PasswordField from "../components/PasswordField.jsx";
 
 export default function Profile() {
   const { user, token, login, logout, hasJwtFormat } = useAuth();
@@ -191,26 +192,23 @@ export default function Profile() {
                   Change Password (optional)
                 </Typography>
 
-                <TextField
+                <PasswordField
                   label="Current Password"
-                  type="password"
                   size="small"
                   fullWidth
                   value={passwords.currentPassword}
                   onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
                 />
                 <Box sx={{ display: "flex", gap: 2, flexDirection: { xs: "column", sm: "row" } }}>
-                  <TextField
+                  <PasswordField
                     label="New Password"
-                    type="password"
                     size="small"
                     fullWidth
                     value={passwords.newPassword}
                     onChange={(e) => setPasswords({ ...passwords, newPassword: e.target.value })}
                   />
-                  <TextField
+                  <PasswordField
                     label="Confirm New Password"
-                    type="password"
                     size="small"
                     fullWidth
                     value={passwords.confirmPassword}

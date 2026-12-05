@@ -12,13 +12,17 @@ import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import axios from "axios";
 import { useAuth } from "../context/AuthContext.jsx";
 import { API_BASE } from "../utils/api.jsx";
+import PasswordField from "../components/PasswordField.jsx";
+import { isValidEmail, getEmailHelperText } from "../utils/validation.js";
 
 function Login() {
   const [email, setEmail] = useState("");
+  const [emailTouched, setEmailTouched] = useState(false);
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { login, hasJwtFormat } = useAuth();
+  const emailError = getEmailHelperText(email, emailTouched);
 
   // Wake Render backend while user types credentials
   useEffect(() => {
@@ -26,9 +30,14 @@ function Login() {
   }, []);
 
   const HandleLogin = async () => {
+    setEmailTouched(true);
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) {
       swValidation("Please enter your email and password to continue.");
+      return;
+    }
+    if (!isValidEmail(trimmedEmail)) {
+      swValidation("Please enter a valid email address.");
       return;
     }
     setLoading(true);
@@ -110,15 +119,18 @@ function Login() {
 
             <TextField
               label="Email"
+              type="email"
               variant="outlined"
               size="small"
               fullWidth
               margin="normal"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              onBlur={() => setEmailTouched(true)}
+              error={Boolean(emailError)}
+              helperText={emailError}
             />
-            <TextField
-              type="password"
+            <PasswordField
               label="Password"
               variant="outlined"
               size="small"

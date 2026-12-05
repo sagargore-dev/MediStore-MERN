@@ -6,6 +6,8 @@ const mongoose = require("mongoose");
 const User = require("../models/User");
 const { protect } = require("../middleware/auth");
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 function escapeRegex(value) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
@@ -71,10 +73,11 @@ router.post("/signup", async (req, res) => {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
 
-    if (!name || !email || password.length < 6) {
+    if (!name || !email || !EMAIL_REGEX.test(email) || password.length < 6) {
       console.warn("[Auth Signup] Validation failed", {
         hasName: Boolean(name),
         hasEmail: Boolean(email),
+        emailValid: EMAIL_REGEX.test(email),
         passwordLengthOk: password.length >= 6,
       });
       return res.status(400).json({ message: "Valid name, email and password (6+ chars) are required" });
