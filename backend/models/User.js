@@ -10,6 +10,7 @@ const userSchema = new mongoose.Schema(
     address: { type: String, trim: true, default: "" },
     city: { type: String, trim: true, default: "" },
     pincode: { type: String, trim: true, default: "" },
+    profilePhoto: { type: String, trim: true, default: "" },
     isActive: { type: Boolean, default: true },
   },
   { timestamps: true }

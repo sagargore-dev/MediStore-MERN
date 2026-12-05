@@ -504,7 +504,11 @@ export default function AdminDashboard() {
                tab === "products" ? "💊 Products" : "👥 Users"}
             </Typography>
             <Box sx={{ flexGrow: 1 }} />
-            <Avatar sx={{ bgcolor: "#00897b", width: 36, height: 36, fontSize: 14 }}>
+            <Avatar
+              src={user?.profilePhoto || undefined}
+              alt={user?.name}
+              sx={{ bgcolor: "#00897b", width: 36, height: 36, fontSize: 14 }}
+            >
               {user?.name?.[0]?.toUpperCase()}
             </Avatar>
           </Toolbar>
@@ -1297,7 +1301,11 @@ export default function AdminDashboard() {
                         <TableRow key={u._id} hover>
                           <TableCell>
                             <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                              <Avatar sx={{ width: 28, height: 28, fontSize: 12, bgcolor: "#00897b" }}>
+                              <Avatar
+                                src={u.profilePhoto || undefined}
+                                alt={u.name}
+                                sx={{ width: 28, height: 28, fontSize: 12, bgcolor: "#00897b" }}
+                              >
                                 {u.name?.[0]?.toUpperCase()}
                               </Avatar>
                               <Typography sx={{ fontSize: 13, fontWeight: 600 }}>{u.name}</Typography>

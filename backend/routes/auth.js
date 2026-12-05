@@ -34,6 +34,30 @@ function signUserToken(user, expiresIn = "7d") {
   );
 }
 
+function serializeUser(user) {
+  return {
+    id: user._id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    phone: user.phone || "",
+    address: user.address || "",
+    city: user.city || "",
+    pincode: user.pincode || "",
+    profilePhoto: user.profilePhoto || "",
+  };
+}
+
+function isValidPhotoSource(src) {
+  if (!src) return true;
+  return (
+    src.startsWith("http://") ||
+    src.startsWith("https://") ||
+    src.startsWith("/") ||
+    src.startsWith("data:image/")
+  );
+}
+
 /**
  * @swagger
  * tags:
@@ -107,16 +131,7 @@ router.post("/signup", async (req, res) => {
     res.status(201).json({
       message: "Account created successfully",
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone || "",
-        address: user.address || "",
-        city: user.city || "",
-        pincode: user.pincode || "",
-      },
+      user: serializeUser(user),
     });
   } catch (err) {
     if (err?.code === 11000) {
@@ -189,16 +204,7 @@ router.post("/login", async (req, res) => {
     res.json({
       message: "Login successful",
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone || "",
-        address: user.address || "",
-        city: user.city || "",
-        pincode: user.pincode || "",
-      },
+      user: serializeUser(user),
     });
   } catch (err) {
     console.error("[Auth Login] Error:", err.message);
@@ -242,7 +248,7 @@ router.post("/admin-login", async (req, res) => {
 
     const token = signUserToken(user, "1d");
 
-    res.json({ message: "Admin login successful", token, user: { id: user._id, name: user.name, email: user.email, role: "admin" } });
+    res.json({ message: "Admin login successful", token, user: serializeUser(user) });
   } catch (err) {
     console.error("[Auth AdminLogin] Error:", err.message);
     res.status(500).json({ message: "Server error", error: err.message });
@@ -265,16 +271,7 @@ router.get("/me", protect, async (req, res) => {
   try {
     const user = await User.findById(req.user.id).select("-password");
     if (!user) return res.status(404).json({ message: "User not found" });
-    res.json({
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      role: user.role,
-      phone: user.phone || "",
-      address: user.address || "",
-      city: user.city || "",
-      pincode: user.pincode || "",
-    });
+    res.json(serializeUser(user));
   } catch (err) {
     res.status(500).json({ message: "Server error", error: err.message });
   }
@@ -331,6 +328,16 @@ router.put("/profile", protect, async (req, res) => {
     if (req.body.address !== undefined) user.address = String(req.body.address).trim();
     if (req.body.city !== undefined) user.city = String(req.body.city).trim();
     if (req.body.pincode !== undefined) user.pincode = String(req.body.pincode).trim();
+    if (req.body.profilePhoto !== undefined) {
+      const photo = String(req.body.profilePhoto || "").trim();
+      if (!isValidPhotoSource(photo)) {
+        return res.status(400).json({ message: "Invalid profile photo format" });
+      }
+      if (photo.length > 1_500_000) {
+        return res.status(400).json({ message: "Profile photo is too large. Please choose a smaller image." });
+      }
+      user.profilePhoto = photo;
+    }
 
     const { currentPassword, newPassword } = req.body;
     if (newPassword) {
@@ -354,16 +361,7 @@ router.put("/profile", protect, async (req, res) => {
     res.json({
       message: "Profile updated successfully",
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone || "",
-        address: user.address || "",
-        city: user.city || "",
-        pincode: user.pincode || "",
-      },
+      user: serializeUser(user),
     });
   } catch (err) {
     res.status(500).json({ message: "Failed to update profile", error: err.message });

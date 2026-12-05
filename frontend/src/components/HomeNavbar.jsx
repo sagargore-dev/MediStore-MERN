@@ -227,7 +227,11 @@ export default function HomeNavbar() {
                   "&:hover": { backgroundColor: "rgba(0,0,0,0.14)" }
                 }}
                 startIcon={
-                  <Avatar sx={{ width: 26, height: 26, fontSize: 12, bgcolor: "#00897b" }}>
+                  <Avatar
+                    src={user?.profilePhoto || undefined}
+                    alt={shortName}
+                    sx={{ width: 26, height: 26, fontSize: 12, bgcolor: "#00897b" }}
+                  >
                     {shortName[0]?.toUpperCase()}
                   </Avatar>
                 }

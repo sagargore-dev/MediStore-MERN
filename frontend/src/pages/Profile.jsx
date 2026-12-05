@@ -11,6 +11,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { API_BASE } from "../utils/api.jsx";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import PasswordField from "../components/PasswordField.jsx";
+import { resizeImageFileToDataUrl } from "../utils/image.js";
 
 export default function Profile() {
   const { user, token, login, logout, hasJwtFormat } = useAuth();
@@ -23,6 +24,7 @@ export default function Profile() {
     address: user?.address || "",
     city: user?.city || "",
     pincode: user?.pincode || "",
+    profilePhoto: user?.profilePhoto || "",
   });
 
   const [passwords, setPasswords] = useState({
@@ -42,8 +44,22 @@ export default function Profile() {
       address: user.address || "",
       city: user.city || "",
       pincode: user.pincode || "",
+      profilePhoto: user.profilePhoto || "",
     });
   }, [user, token, navigate]);
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const dataUrl = await resizeImageFileToDataUrl(file, 320, 0.82);
+      setForm((prev) => ({ ...prev, profilePhoto: dataUrl }));
+    } catch (err) {
+      swValidation(err.message || "Please choose a valid image file.");
+    } finally {
+      e.target.value = "";
+    }
+  };
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -81,6 +97,7 @@ export default function Profile() {
         address: form.address.trim(),
         city: form.city.trim(),
         pincode: form.pincode.trim(),
+        profilePhoto: form.profilePhoto,
       };
       if (passwords.newPassword) {
         payload.currentPassword = passwords.currentPassword;
@@ -119,19 +136,40 @@ export default function Profile() {
 
           <Card sx={{ borderRadius: 3, boxShadow: "0 4px 18px rgba(0,0,0,0.1)" }}>
             <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
-              <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3 }}>
-                <Avatar sx={{ width: 56, height: 56, bgcolor: "#00897b", fontSize: 22, fontWeight: 700 }}>
+              <Box sx={{ display: "flex", alignItems: "center", gap: 2, mb: 3, flexWrap: "wrap" }}>
+                <Avatar
+                  src={form.profilePhoto || undefined}
+                  alt={form.name || user.name}
+                  sx={{ width: 68, height: 68, bgcolor: "#00897b", fontSize: 24, fontWeight: 700 }}
+                >
                   {form.name?.[0]?.toUpperCase() || user.name?.[0]?.toUpperCase() || "U"}
                 </Avatar>
-                <Box>
+                <Box sx={{ flex: 1, minWidth: 160 }}>
                   <Typography variant="h6" sx={{ fontWeight: 700 }}>{user.name}</Typography>
-                  <Typography variant="body2" sx={{ color: "#666" }}>{user.email}</Typography>
+                  <Typography variant="body2" sx={{ color: "#666", mb: 1 }}>{user.email}</Typography>
+                  <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                    <Button variant="outlined" component="label" size="small" sx={{ textTransform: "none", fontWeight: 600 }}>
+                      📷 {form.profilePhoto ? "Change Photo" : "Upload Photo"}
+                      <input type="file" hidden accept="image/*" onChange={handlePhotoUpload} />
+                    </Button>
+                    {form.profilePhoto && (
+                      <Button
+                        size="small"
+                        color="error"
+                        variant="outlined"
+                        onClick={() => setForm((prev) => ({ ...prev, profilePhoto: "" }))}
+                        sx={{ textTransform: "none" }}
+                      >
+                        Remove
+                      </Button>
+                    )}
+                  </Box>
                 </Box>
                 <Chip
                   label={user.role?.toUpperCase() || "USER"}
                   size="small"
                   color={user.role === "admin" ? "error" : "success"}
-                  sx={{ ml: "auto", fontWeight: 700 }}
+                  sx={{ fontWeight: 700 }}
                 />
               </Box>
 
