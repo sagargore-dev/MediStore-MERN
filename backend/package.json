@@ -5,7 +5,9 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "monitor": "node utils/keepAlive.js",
+    "test": "node --test tests/keepAlive.test.js"
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",

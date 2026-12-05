@@ -6,7 +6,7 @@ import Slider from "react-slick";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useNavigate, useLocation } from "react-router-dom";
-import { swCartAdded } from "../utils/swal.jsx";
+import { swCartAdded, swLoginRequired } from "../utils/swal.jsx";
 import "slick-carousel/slick/slick.css";
 import "slick-carousel/slick/slick-theme.css";
 import "./Home.css";
@@ -22,7 +22,7 @@ const sliderSettings = {
 };
 
 export default function Home() {
-  const { addToCart } = useAuth();
+  const { addToCart, isAuthenticated, user, token, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [searchFilter, setSearchFilter] = useState("");
@@ -34,6 +34,11 @@ export default function Home() {
   }, [location.search]);
 
   const handleBuyNow = (product) => {
+    if (!isAuthenticated) {
+      if (user || token) logout();
+      swLoginRequired(() => navigate("/login"));
+      return;
+    }
     addToCart({ productId: product.id, name: product.name, image: product.image, price: product.price, desc: product.desc });
     swCartAdded(product.name, () => navigate("/cart"));
   };

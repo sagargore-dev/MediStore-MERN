@@ -9,7 +9,7 @@ import SearchIcon from "@mui/icons-material/Search";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
-import { swLogout } from "../utils/swal.jsx";
+import { swLogout, swLoginRequired } from "../utils/swal.jsx";
 import { ALL_PRODUCTS } from "../data/Products.js";
 
 export { ALL_PRODUCTS };
@@ -72,6 +72,14 @@ export default function HomeNavbar() {
     setUserMenuOpen(false);
     logout();
     navigate("/login");
+  };
+
+  const handleOrdersClick = () => {
+    if (!isAuthenticated) {
+      swLoginRequired(() => navigate("/login"));
+      return;
+    }
+    navigate("/orders");
   };
 
   const shortName = user?.name?.split(" ")[0] || "";
@@ -168,6 +176,30 @@ export default function HomeNavbar() {
             </Badge>
           </IconButton>
 
+          {/* My Orders (separate button next to Cart) */}
+          <Button
+            onClick={handleOrdersClick}
+            aria-label="My Orders"
+            sx={{
+              color: "black",
+              fontWeight: 700,
+              textTransform: "none",
+              backgroundColor: "rgba(0,0,0,0.06)",
+              borderRadius: 3,
+              px: { xs: 1, sm: 1.5 },
+              py: 0.5,
+              minWidth: 0,
+              fontSize: { xs: "12px", sm: "14px" },
+              whiteSpace: "nowrap",
+              "&:hover": { backgroundColor: "rgba(0,0,0,0.12)" },
+            }}
+          >
+            <Box component="span" sx={{ mr: { xs: 0, sm: 0.5 } }}>📦</Box>
+            <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
+              My Orders
+            </Box>
+          </Button>
+
           {/* Dynamic Login / User Button */}
           {isAuthenticated ? (
             <Box ref={userMenuRef} sx={{ position: "relative" }}>
@@ -197,8 +229,6 @@ export default function HomeNavbar() {
                 }}>
                   <MenuItem onClick={() => { navigate("/profile"); setUserMenuOpen(false); }}
                     sx={{ fontSize: 14 }}>👤 Edit Profile</MenuItem>
-                  <MenuItem onClick={() => { navigate("/orders"); setUserMenuOpen(false); }}
-                    sx={{ fontSize: 14 }}>📦 My Orders</MenuItem>
                   <MenuItem onClick={handleSwitchAccount} sx={{ fontSize: 14 }}>🔄 Switch Account</MenuItem>
                   <MenuItem onClick={handleLogout} sx={{ fontSize: 14, color: "red" }}>🚪 Log Out</MenuItem>
                 </Paper>

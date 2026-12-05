@@ -7,8 +7,13 @@ const mongoose = require("mongoose");
 const cors = require("cors");
 const swaggerJsdoc = require("swagger-jsdoc");
 const swaggerUi = require("swagger-ui-express");
+const {
+  createKeepAliveMonitor,
+  shouldAutoStartInServer,
+} = require("./utils/keepAlive");
 
 const app = express();
+const keepAliveMonitor = createKeepAliveMonitor();
 
 // ===============================
 // CORS CONFIGURATION
@@ -54,6 +59,7 @@ app.use(
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+app.use(keepAliveMonitor.trackActivityMiddleware);
 
 // ===============================
 // SWAGGER CONFIGURATION
@@ -128,6 +134,19 @@ app.get("/", (req, res) => {
   });
 });
 
+app.get("/api/health", (req, res) => {
+  const dbConnected = mongoose.connection.readyState === 1;
+
+  res.status(200).json({
+    success: true,
+    status: dbConnected ? "ok" : "degraded",
+    message: "MediStore API is healthy",
+    database: dbConnected ? "Connected" : "Disconnected",
+    uptimeSeconds: Math.floor(process.uptime()),
+    timestamp: new Date().toISOString(),
+  });
+});
+
 // ===============================
 // 404 HANDLER
 // ===============================
@@ -178,6 +197,14 @@ async function startServer() {
     app.listen(PORT, "0.0.0.0", () => {
       console.log(`MediStore API running on port ${PORT}`);
       console.log(`Swagger Docs: http://localhost:${PORT}/api-docs`);
+
+      if (shouldAutoStartInServer()) {
+        void keepAliveMonitor.start();
+      } else {
+        console.log(
+          '[KeepAlive] Inactive in local development (set KEEP_ALIVE_ENABLED=true or run "npm run monitor" to start)'
+        );
+      }
     });
   } catch (error) {
     console.error("Server startup failed:", error.message);
