@@ -15,7 +15,15 @@ const { securityHeaders, createRateLimiter } = require("./middleware/security");
 
 const app = express();
 app.disable("x-powered-by");
-app.set("trust proxy", 1);
+const trustProxy =
+  process.env.TRUST_PROXY !== undefined
+    ? process.env.TRUST_PROXY === "true" || process.env.TRUST_PROXY === "1"
+      ? 1
+      : false
+    : process.env.RENDER === "true"
+      ? 1
+      : false;
+app.set("trust proxy", trustProxy);
 const keepAliveMonitor = createKeepAliveMonitor();
 
 // ===============================
@@ -25,8 +33,10 @@ const keepAliveMonitor = createKeepAliveMonitor();
 const allowedOrigins = [
   "http://localhost:3000",
   "http://localhost:5173",
+  "http://localhost:4173",
   "http://127.0.0.1:3000",
   "http://127.0.0.1:5173",
+  "http://127.0.0.1:4173",
   "https://medi-store-mern.vercel.app",
 
   ...(process.env.FRONTEND_URL || "")
@@ -129,13 +139,21 @@ const contactRateLimiter = createRateLimiter({
   message: "Too many contact requests. Please wait a few minutes and try again.",
 });
 
+const reviewRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: "Too many review submissions. Please wait a few minutes and try again.",
+});
+
 app.use("/api/auth/login", authRateLimiter);
 app.use("/api/auth/signup", authRateLimiter);
 app.use("/api/auth/admin-login", authRateLimiter);
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/orders", require("./routes/orders"));
 app.use("/api/payment", require("./routes/payment"));
-app.use("/api/contact", contactRateLimiter, require("./routes/contact"));
+app.post("/api/contact", contactRateLimiter);
+app.use("/api/contact", require("./routes/contact"));
+app.post("/api/reviews", reviewRateLimiter);
 app.use("/api/reviews", require("./routes/reviews"));
 app.use("/api/products", require("./routes/products"));
 app.use("/api/admin", require("./routes/admin"));

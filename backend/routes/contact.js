@@ -36,11 +36,18 @@ const { protect, adminOnly } = require("../middleware/auth");
  *       201:
  *         description: Message sent
  */
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
 router.post("/", async (req, res) => {
   try {
-    const { name, email, phone, message } = req.body;
+    const name = String(req.body.name || "").trim();
+    const email = String(req.body.email || "").trim().toLowerCase();
+    const phone = String(req.body.phone || "").trim();
+    const message = String(req.body.message || "").trim();
     if (!name || !email || !message)
       return res.status(400).json({ message: "Name, email and message are required" });
+    if (!EMAIL_REGEX.test(email))
+      return res.status(400).json({ message: "Please provide a valid email address" });
     const contact = await Contact.create({ name, email, phone, message });
     res.status(201).json({ message: "Message received! We'll get back to you soon.", contact });
   } catch (err) {
@@ -99,11 +106,18 @@ router.get("/admin/all", protect, adminOnly, async (req, res) => {
  */
 router.put("/admin/:id/status", protect, adminOnly, async (req, res) => {
   try {
+    const status = String(req.body.status || "").trim();
+    if (!["new", "read", "replied"].includes(status)) {
+      return res.status(400).json({ message: "Invalid contact status" });
+    }
     const contact = await Contact.findByIdAndUpdate(
       req.params.id,
-      { status: req.body.status },
-      { new: true }
+      { status },
+      { new: true, runValidators: true }
     );
+    if (!contact) {
+      return res.status(404).json({ message: "Contact submission not found" });
+    }
     res.json({ message: "Status updated", contact });
   } catch (err) {
     res.status(500).json({ message: "Server error" });

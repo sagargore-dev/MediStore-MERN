@@ -23,7 +23,7 @@ test("resolveVerifiedOrderItems rejects unknown product IDs and invalid quantiti
   );
   await assert.rejects(
     () => resolveVerifiedOrderItems([{ productId: "1", price: 25, quantity: 0 }]),
-    /valid productId and quantity/
+    /valid productId and positive quantity/
   );
 });
 
@@ -76,4 +76,25 @@ test("createRateLimiter blocks requests exceeding max within window", () => {
   assert.equal(nextCount, 2);
   assert.equal(lastStatus, 429);
   assert.deepEqual(lastBody, { message: "Limited" });
+});
+
+test("resolveVerifiedOrderItems rejects prototype property names and duplicate-line quantity bypass", async () => {
+  await assert.rejects(
+    () => resolveVerifiedOrderItems([{ productId: "toString", price: 10, quantity: 1 }]),
+    /no longer available/
+  );
+  await assert.rejects(
+    () => resolveVerifiedOrderItems([{ productId: "constructor", price: 10, quantity: 1 }]),
+    /no longer available/
+  );
+  await assert.rejects(
+    () =>
+      resolveVerifiedOrderItems([
+        { productId: "1", price: 25, quantity: 60 },
+        { productId: "1", price: 25, quantity: 50 },
+      ]),
+    /cannot exceed 100/
+  );
+  const tooMany = Array.from({ length: 51 }, () => ({ productId: "1", price: 25, quantity: 1 }));
+  await assert.rejects(() => resolveVerifiedOrderItems(tooMany), /maximum 50/);
 });

@@ -1,31 +1,87 @@
-import React, { useEffect } from "react";
-import { Box, Card, CardContent, Typography, Button, Chip } from "@mui/material";
+import React, { useEffect, useState } from "react";
+import { Box, Card, CardContent, Typography, Button, Chip, CircularProgress } from "@mui/material";
 import CheckCircleOutlineIcon from "@mui/icons-material/CheckCircleOutline";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutline";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import axios from "axios";
 import HomeNavbar from "../components/HomeNavbar";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext.jsx";
+import { API_BASE } from "../utils/api.jsx";
 
 export default function PaymentStatus() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { clearCart } = useAuth();
+  const { clearCart, token, isAuthenticated } = useAuth();
 
-  const status = searchParams.get("status");
+  const statusParam = searchParams.get("status");
   const orderId = searchParams.get("orderId");
   const txnid = searchParams.get("txnid");
   const amount = searchParams.get("amount");
   const method = searchParams.get("method");
   const detail = searchParams.get("detail");
   const message = searchParams.get("message");
-  const isSuccess = status === "success";
+  const [verifying, setVerifying] = useState(Boolean(statusParam === "success" && isAuthenticated));
+  const [verifiedOrder, setVerifiedOrder] = useState(null);
+  const [isSuccess, setIsSuccess] = useState(false);
 
   useEffect(() => {
-    if (isSuccess) {
-      clearCart();
+    if (statusParam !== "success" || !isAuthenticated || (!orderId && !txnid)) {
+      setVerifying(false);
+      setIsSuccess(false);
+      return;
     }
-  }, [isSuccess, clearCart]);
+
+    let cancelled = false;
+    setVerifying(true);
+    axios
+      .get(`${API_BASE}/api/orders/my`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      .then((res) => {
+        if (cancelled) return;
+        const orders = Array.isArray(res.data) ? res.data : [];
+        const match = orders.find(
+          (o) =>
+            (orderId && String(o._id) === orderId) ||
+            (txnid && o.transactionId === txnid)
+        );
+        if (match && match.paymentStatus === "paid") {
+          setVerifiedOrder(match);
+          setIsSuccess(true);
+          clearCart();
+        } else {
+          setIsSuccess(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setIsSuccess(false);
+      })
+      .finally(() => {
+        if (!cancelled) setVerifying(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [statusParam, isAuthenticated, orderId, txnid, token, clearCart]);
+
+  if (verifying) {
+    return (
+      <>
+        <HomeNavbar />
+        <Box sx={{ minHeight: "80vh", background: "rgb(218,250,239)", display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <CircularProgress sx={{ color: "#00897b" }} />
+        </Box>
+        <Footer />
+      </>
+    );
+  }
+
+  const displayOrderId = verifiedOrder?._id || orderId;
+  const displayTxnId = verifiedOrder?.transactionId || txnid;
+  const displayAmount = verifiedOrder?.totalAmount ?? amount;
+  const displayMethod = verifiedOrder?.paymentMethod || method;
 
   return (
     <>
@@ -60,24 +116,24 @@ export default function PaymentStatus() {
 
             <Box sx={{ display: "flex", flexDirection: "column", gap: 1, mb: 3, textAlign: "left",
               bgcolor: "#f8faf9", p: 2, borderRadius: 2 }}>
-              {orderId && (
+              {displayOrderId && (
                 <Typography sx={{ fontSize: 13 }}>
-                  <b>Order ID:</b> <code>{orderId}</code>
+                  <b>Order ID:</b> <code>{displayOrderId}</code>
                 </Typography>
               )}
-              {txnid && (
+              {displayTxnId && (
                 <Typography sx={{ fontSize: 13 }}>
-                  <b>Transaction ID:</b> <code>{txnid}</code>
+                  <b>Transaction ID:</b> <code>{displayTxnId}</code>
                 </Typography>
               )}
-              {method && (
+              {displayMethod && (
                 <Typography sx={{ fontSize: 13 }}>
-                  <b>Method:</b> {method.toUpperCase()}{detail ? ` (${detail})` : ""}
+                  <b>Method:</b> {displayMethod.toUpperCase()}{detail ? ` (${detail})` : ""}
                 </Typography>
               )}
-              {amount && (
+              {displayAmount && (
                 <Typography sx={{ fontSize: 13 }}>
-                  <b>Amount:</b> ₹{amount}
+                  <b>Amount:</b> ₹{displayAmount}
                 </Typography>
               )}
               <Box>

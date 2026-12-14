@@ -167,22 +167,32 @@ router.post("/process", protect, async (req, res) => {
   try {
     const { transactionId, outcome, upiId, cardNumber, failureReason } = req.body;
 
-    if (!transactionId || !["success", "failure"].includes(outcome)) {
+    if (
+      typeof transactionId !== "string" ||
+      !transactionId.trim() ||
+      !["success", "failure"].includes(outcome)
+    ) {
       return res.status(400).json({ message: "transactionId and valid outcome ('success' or 'failure') are required" });
     }
 
-    const payment = await Payment.findOne({ transactionId, user: req.user.id });
+    const payment = await Payment.findOne({ transactionId: transactionId.trim(), user: req.user.id });
     if (!payment) {
       return res.status(404).json({ message: "Payment session not found" });
     }
 
-    if (payment.status === "success" || payment.status === "refunded") {
-      return res.status(400).json({ message: "This payment has already been completed" });
+    if (!["initiated", "pending"].includes(payment.status)) {
+      return res.status(400).json({ message: `This payment cannot be processed (current status: ${payment.status})` });
     }
 
     const order = await Order.findById(payment.order);
     if (!order) {
       return res.status(404).json({ message: "Associated order not found" });
+    }
+
+    if (order.orderStatus !== "placed") {
+      return res.status(400).json({
+        message: `Associated order is already ${order.orderStatus} and cannot be settled`,
+      });
     }
 
     // Store safe masked payment metadata

@@ -25,6 +25,8 @@ import { CATEGORY_LABELS, ALL_PRODUCTS } from "../data/Products.js";
 import PasswordField from "../components/PasswordField.jsx";
 import { isValidEmail } from "../utils/validation.js";
 
+const VALID_IMAGE_URL_RE = /^(\/|https?:\/\/|data:image\/(png|jpe?g|webp|gif);base64,)/i;
+
 const DRAWER_WIDTH = 240;
 
 const ORDER_STATUSES = ["placed", "confirmed", "processing", "shipped", "delivered", "cancelled"];
@@ -261,6 +263,10 @@ export default function AdminDashboard() {
       swValidation("Please enter valid category, title, description, price, and image.");
       return;
     }
+    if (!VALID_IMAGE_URL_RE.test(image)) {
+      swValidation("Image must be an http/https URL, /path, or PNG/JPEG/WEBP/GIF upload.");
+      return;
+    }
 
     setSavingProductEdit(true);
     try {
@@ -360,6 +366,10 @@ export default function AdminDashboard() {
     }
     if (!Number.isFinite(price) || price <= 0) {
       swValidation("Price must be a valid positive number.");
+      return;
+    }
+    if (!VALID_IMAGE_URL_RE.test(image)) {
+      swValidation("Image must be an http/https URL, /path, or PNG/JPEG/WEBP/GIF upload.");
       return;
     }
 

@@ -7,7 +7,7 @@ import AddIcon from "@mui/icons-material/Add";
 import RemoveIcon from "@mui/icons-material/Remove";
 import CloseIcon from "@mui/icons-material/Close";
 import HomeNavbar from "../components/HomeNavbar";
-import { ALL_PRODUCTS, CATEGORIES, PRODUCT_MAP, normalizeCustomProduct } from "../data/Products.js";
+import { ALL_PRODUCTS, CATEGORIES, PRODUCT_MAP, fetchCustomProducts } from "../data/Products.js";
 import Slider from "react-slick";
 import Footer from "../components/Footer";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -40,14 +40,7 @@ export default function Home() {
   const [customProducts, setCustomProducts] = useState([]);
 
   useEffect(() => {
-    axios
-      .get(`${API_BASE}/api/products`)
-      .then((res) => {
-        if (Array.isArray(res.data)) {
-          setCustomProducts(res.data.map(normalizeCustomProduct));
-        }
-      })
-      .catch(() => {});
+    fetchCustomProducts(API_BASE, axios).then(setCustomProducts);
   }, []);
 
   useEffect(() => {
@@ -160,7 +153,11 @@ export default function Home() {
         <img
           src={product.image}
           alt={product.name}
-          style={{ maxHeight: "100%", maxWidth: "100%", objectFit: "contain" }}
+          width="120"
+          height="120"
+          loading="lazy"
+          decoding="async"
+          style={{ maxHeight: "100%", maxWidth: "100%", width: "auto", height: "auto", objectFit: "contain" }}
         />
       </Box>
 
@@ -247,9 +244,9 @@ export default function Home() {
           <>
             {/* Banner Slider */}
             <Slider {...sliderSettings} className="banner-slider">
-              <div><img src="/2 (1).png" alt="banner1" className="banner-img" /></div>
-              <div><img src="/2 (2).png" alt="banner2" className="banner-img" /></div>
-              <div><img src="/2 (3).png" alt="banner3" className="banner-img" /></div>
+              <div><img src="/2 (1).png" alt="MediStore Medicines Banner" width="1249" height="302" fetchPriority="high" className="banner-img" /></div>
+              <div><img src="/2 (2).png" alt="MediStore Healthcare Offers" width="1255" height="302" loading="lazy" decoding="async" className="banner-img" /></div>
+              <div><img src="/2 (3).png" alt="MediStore Fast Delivery" width="1253" height="308" loading="lazy" decoding="async" className="banner-img" /></div>
             </Slider>
 
             {/* Hero Section */}
@@ -261,7 +258,7 @@ export default function Home() {
                   <strong> MediStore</strong>
                 </p>
               </div>
-              <img src="/1.jpg" alt="MediStore" />
+              <img src="/1.jpg" alt="MediStore" width="450" height="300" fetchPriority="high" decoding="async" />
             </div>
 
             {/* Category Filter Chips */}

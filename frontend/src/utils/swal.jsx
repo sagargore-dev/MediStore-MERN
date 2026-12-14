@@ -92,12 +92,25 @@ export const swInfo = (title, text = "", confirmText = "OK") =>
     confirmButtonText: confirmText,
   });
 
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (ch) => {
+    switch (ch) {
+      case "&": return "&amp;";
+      case "<": return "&lt;";
+      case ">": return "&gt;";
+      case '"': return "&quot;";
+      case "'": return "&#39;";
+      default: return ch;
+    }
+  });
+}
+
 export const swCartAdded = (productName, onViewCart) =>
   Swal.fire({
     ...base(),
     icon: "success",
     title: "Added to Cart! 🛒",
-    html: `<b>${productName}</b> has been added to your cart.`,
+    html: `<b>${escapeHtml(productName)}</b> has been added to your cart.`,
     showCancelButton: true,
     confirmButtonText: "View Cart",
     cancelButtonText: "Continue Shopping",
@@ -114,7 +127,7 @@ export const swOrderSuccess = (orderId, onTrack) =>
         <p style="margin:8px 0;color:#555">Your order has been placed successfully.</p>
         <div style="background:#f0fdf4;border-radius:10px;padding:10px 16px;margin:12px 0;display:inline-block">
           <span style="font-size:12px;color:#888">Order ID</span><br/>
-          <code style="font-size:15px;font-weight:700;color:#00695c">${orderId}</code>
+          <code style="font-size:15px;font-weight:700;color:#00695c">${escapeHtml(orderId)}</code>
         </div>
         <p style="font-size:13px;color:#888">Track your order status in My Orders</p>
       </div>

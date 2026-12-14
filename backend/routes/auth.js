@@ -54,7 +54,7 @@ function isValidPhotoSource(src) {
     src.startsWith("http://") ||
     src.startsWith("https://") ||
     src.startsWith("/") ||
-    src.startsWith("data:image/")
+    /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(src)
   );
 }
 
@@ -179,11 +179,11 @@ router.post("/login", async (req, res) => {
     }
 
     const user = await findUserByEmail(email);
-    if (!user) {
-      console.info("[Auth Login] User not found", {
+    if (!user || user.isActive === false) {
+      console.info("[Auth Login] User not found or inactive", {
         dbName: mongoose.connection?.name || "unknown",
         collection: User.collection?.collectionName || "users",
-        userFound: false,
+        userFound: Boolean(user),
       });
       return res.status(401).json({ message: "Invalid email or password" });
     }
@@ -236,12 +236,18 @@ router.post("/login", async (req, res) => {
  *       403:
  *         description: Not an admin
  */
+const DUMMY_BCRYPT_HASH =
+  "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
+
 router.post("/admin-login", async (req, res) => {
   try {
     const email = String(req.body.email || "").trim().toLowerCase();
     const password = String(req.body.password || "");
     const user = await findUserByEmail(email, { role: "admin" });
-    if (!user) return res.status(403).json({ message: "Admin account not found" });
+    if (!user || user.isActive === false) {
+      await bcrypt.compare(password, DUMMY_BCRYPT_HASH);
+      return res.status(401).json({ message: "Invalid credentials" });
+    }
 
     const match = user.password ? await bcrypt.compare(password, user.password) : false;
     if (!match) return res.status(401).json({ message: "Invalid credentials" });
@@ -251,7 +257,7 @@ router.post("/admin-login", async (req, res) => {
     res.json({ message: "Admin login successful", token, user: serializeUser(user) });
   } catch (err) {
     console.error("[Auth AdminLogin] Error:", err.message);
-    res.status(500).json({ message: "Server error", error: err.message });
+    res.status(500).json({ message: "Server error" });
   }
 });
 

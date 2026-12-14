@@ -5,9 +5,13 @@ const DEFAULT_API_URL = import.meta.env.PROD
   ? "https://medistore-mern.onrender.com"
   : "http://localhost:5000";
 
-const API_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
+const RAW_API_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
+const SAFE_API_URL =
+  import.meta.env.PROD && !RAW_API_URL.startsWith("https://")
+    ? DEFAULT_API_URL
+    : RAW_API_URL;
 
-export const API_BASE = API_URL.replace(/\/$/, "");
+export const API_BASE = SAFE_API_URL.replace(/\/$/, "");
 
 // Custom hidden admin route prefix
 export const ADMIN_BASE_PATH =

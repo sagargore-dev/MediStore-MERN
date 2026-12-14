@@ -15,6 +15,7 @@ function securityHeaders(_req, res, next) {
 function createRateLimiter({
   windowMs = 15 * 60 * 1000,
   max = 30,
+  maxKeys = 5000,
   message = "Too many requests. Please try again later.",
 } = {}) {
   const hits = new Map();
@@ -38,6 +39,10 @@ function createRateLimiter({
     const existing = hits.get(key);
 
     if (!existing || existing.resetAt <= now) {
+      if (!existing && hits.size >= maxKeys) {
+        const oldestKey = hits.keys().next().value;
+        if (oldestKey !== undefined) hits.delete(oldestKey);
+      }
       hits.set(key, { count: 1, resetAt: now + windowMs });
       return next();
     }

@@ -55,9 +55,41 @@ async function resolveVerifiedOrderItems(items) {
     throw err;
   }
 
-  const customIds = items
-    .map((item) => String(item.productId || ""))
-    .filter((id) => !BUILTIN_CATALOG[id] && mongoose.Types.ObjectId.isValid(id));
+  if (items.length > 50) {
+    const err = new Error("Too many items in a single order (maximum 50)");
+    err.statusCode = 400;
+    throw err;
+  }
+
+  // Merge duplicate productIds and enforce per-product quantity bounds
+  const merged = new Map();
+  for (const item of items) {
+    const productId = String(item?.productId || "").trim();
+    const quantity = Math.floor(Number(item?.quantity));
+    if (!productId || !Number.isFinite(quantity) || quantity < 1) {
+      const err = new Error("Each item must have a valid productId and positive quantity");
+      err.statusCode = 400;
+      throw err;
+    }
+    const existing = merged.get(productId);
+    const totalQty = (existing ? existing.quantity : 0) + quantity;
+    if (totalQty > 100) {
+      const err = new Error("Quantity per product cannot exceed 100");
+      err.statusCode = 400;
+      throw err;
+    }
+    merged.set(productId, {
+      productId,
+      name: item?.name,
+      image: item?.image,
+      quantity: totalQty,
+    });
+  }
+
+  const normalizedItems = Array.from(merged.values());
+  const customIds = normalizedItems
+    .map((item) => item.productId)
+    .filter((id) => !Object.hasOwn(BUILTIN_CATALOG, id) && mongoose.Types.ObjectId.isValid(id));
 
   const dbProducts = customIds.length
     ? await Product.find({ _id: { $in: customIds } })
@@ -65,18 +97,11 @@ async function resolveVerifiedOrderItems(items) {
   const dbMap = new Map(dbProducts.map((p) => [String(p._id), p]));
 
   let totalAmount = 0;
-  const verifiedItems = items.map((item) => {
-    const productId = String(item.productId || "").trim();
-    const quantity = Math.floor(Number(item.quantity));
+  const verifiedItems = normalizedItems.map((item) => {
+    const { productId, quantity } = item;
 
-    if (!productId || !Number.isFinite(quantity) || quantity < 1 || quantity > 100) {
-      const err = new Error("Each item must have a valid productId and quantity (1-100)");
-      err.statusCode = 400;
-      throw err;
-    }
-
-    const builtin = BUILTIN_CATALOG[productId];
-    if (builtin) {
+    if (Object.hasOwn(BUILTIN_CATALOG, productId)) {
+      const builtin = BUILTIN_CATALOG[productId];
       totalAmount += builtin.price * quantity;
       return {
         productId,

@@ -14,5 +14,28 @@ export default defineConfig({
   },
   build: {
     outDir: 'build',
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return;
+          if (id.includes('react-slick') || id.includes('slick-carousel')) {
+            return 'vendor-carousel';
+          }
+          if (id.includes('@mui') || id.includes('@emotion')) {
+            return 'vendor-mui';
+          }
+          if (id.includes('sweetalert2')) {
+            return 'vendor-swal';
+          }
+          if (
+            id.includes('react-router') ||
+            id.includes('react-dom') ||
+            /[\\/]node_modules[\\/]react[\\/]/.test(id)
+          ) {
+            return 'vendor-react';
+          }
+        },
+      },
+    },
   },
 });

@@ -12,7 +12,7 @@ import { useAuth } from "../context/AuthContext.jsx";
 import { swLogout, swLoginRequired } from "../utils/swal.jsx";
 import axios from "axios";
 import { API_BASE } from "../utils/api.jsx";
-import { ALL_PRODUCTS, normalizeCustomProduct } from "../data/Products.js";
+import { ALL_PRODUCTS, fetchCustomProducts } from "../data/Products.js";
 
 export { ALL_PRODUCTS };
 
@@ -25,14 +25,7 @@ export default function HomeNavbar() {
   const [showResults, setShowResults] = useState(false);
 
   useEffect(() => {
-    axios
-      .get(`${API_BASE}/api/products`)
-      .then((res) => {
-        if (Array.isArray(res.data)) {
-          setCustomProducts(res.data.map(normalizeCustomProduct));
-        }
-      })
-      .catch(() => {});
+    fetchCustomProducts(API_BASE, axios).then(setCustomProducts);
   }, []);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const userMenuRef = useRef(null);
@@ -105,14 +98,23 @@ export default function HomeNavbar() {
         <Toolbar sx={{ gap: { xs: 0.5, sm: 1 }, px: { xs: 1, sm: 2 }, minHeight: { xs: "56px !important", sm: "64px !important" } }}>
 
           {/* Mobile Hamburger */}
-          <IconButton sx={{ display: { md: "none" }, color: "black", p: { xs: 0.5, sm: 1 } }} onClick={() => setDrawerOpen(true)}>
+          <IconButton
+            aria-label="Open navigation menu"
+            sx={{ display: { md: "none" }, color: "black", p: { xs: 0.5, sm: 1 } }}
+            onClick={() => setDrawerOpen(true)}
+          >
             <MenuIcon />
           </IconButton>
 
           {/* Logo */}
-          <Link to="/">
-            <img src="/logo.png" alt="MediStore"
-              style={{ width: "80px", marginRight: "8px", display: "block" }} />
+          <Link to="/" aria-label="MediStore Home">
+            <img
+              src="/logo.png"
+              alt="MediStore"
+              width="80"
+              height="28"
+              style={{ width: "80px", height: "auto", marginRight: "8px", display: "block" }}
+            />
           </Link>
 
           {/* Desktop Nav Links */}
@@ -132,6 +134,7 @@ export default function HomeNavbar() {
             <TextField
               size="small"
               placeholder="Search medicines..."
+              inputProps={{ "aria-label": "Search medicines" }}
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && handleSearchSubmit()}
@@ -143,7 +146,7 @@ export default function HomeNavbar() {
                 "& .MuiInputBase-input": { fontSize: "13px", py: "6px" },
               }}
             />
-            <IconButton sx={{ color: "black", p: 0.8 }} onClick={handleSearchSubmit}>
+            <IconButton aria-label="Search" sx={{ color: "black", p: 0.8 }} onClick={handleSearchSubmit}>
               <SearchIcon fontSize="small" />
             </IconButton>
 
@@ -179,13 +182,21 @@ export default function HomeNavbar() {
           </Box>
 
           {/* Mobile search icon only */}
-          <IconButton sx={{ display: { xs: "flex", sm: "none" }, color: "black", p: 0.5 }}
-            onClick={() => navigate("/?search=")}>
+          <IconButton
+            aria-label="Search medicines"
+            sx={{ display: { xs: "flex", sm: "none" }, color: "black", p: 0.5 }}
+            onClick={() => navigate("/?search=")}
+          >
             <SearchIcon fontSize="small" />
           </IconButton>
 
           {/* Cart Icon */}
-          <IconButton component={Link} to="/cart" sx={{ color: "black", p: { xs: 0.5, sm: 1 } }}>
+          <IconButton
+            aria-label={`Shopping cart with ${cartCount} items`}
+            component={Link}
+            to="/cart"
+            sx={{ color: "black", p: { xs: 0.5, sm: 1 } }}
+          >
             <Badge badgeContent={cartCount} color="error">
               <ShoppingCartIcon fontSize="small" />
             </Badge>

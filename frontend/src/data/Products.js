@@ -79,3 +79,15 @@ export function normalizeCustomProduct(p) {
     isCustom: true,
   };
 }
+
+let customProductsPromise = null;
+
+export async function fetchCustomProducts(apiBase, axiosClient) {
+  if (!customProductsPromise) {
+    customProductsPromise = axiosClient
+      .get(`${apiBase}/api/products`, { timeout: 10000 })
+      .then((res) => (Array.isArray(res.data) ? res.data.map(normalizeCustomProduct) : []))
+      .catch(() => []);
+  }
+  return customProductsPromise;
+}

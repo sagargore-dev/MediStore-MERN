@@ -168,14 +168,29 @@ router.get("/admin/all", protect, adminOnly, async (req, res) => {
  */
 router.put("/admin/:id/status", protect, adminOnly, async (req, res) => {
   try {
+    const VALID_ORDER_STATUSES = ["placed", "confirmed", "processing", "shipped", "delivered", "cancelled"];
+    const VALID_PAYMENT_STATUSES = ["pending", "paid", "failed", "refunded"];
     const { orderStatus, paymentStatus } = req.body;
     const update = {};
-    if (orderStatus) update.orderStatus = orderStatus;
-    if (paymentStatus) update.paymentStatus = paymentStatus;
+    if (orderStatus !== undefined) {
+      if (!VALID_ORDER_STATUSES.includes(orderStatus)) {
+        return res.status(400).json({ message: "Invalid order status" });
+      }
+      update.orderStatus = orderStatus;
+    }
+    if (paymentStatus !== undefined) {
+      if (!VALID_PAYMENT_STATUSES.includes(paymentStatus)) {
+        return res.status(400).json({ message: "Invalid payment status" });
+      }
+      update.paymentStatus = paymentStatus;
+    }
 
-    const order = await Order.findByIdAndUpdate(req.params.id, update, { new: true });
+    const order = await Order.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true });
+    if (!order) {
+      return res.status(404).json({ message: "Order not found" });
+    }
 
-    if (order && paymentStatus && ORDER_TO_PAYMENT_STATUS[paymentStatus]) {
+    if (paymentStatus && ORDER_TO_PAYMENT_STATUS[paymentStatus]) {
       const paymentUpdate = { status: ORDER_TO_PAYMENT_STATUS[paymentStatus] };
       if (paymentStatus === "paid") paymentUpdate.paidAt = new Date();
       if (paymentStatus === "refunded") paymentUpdate.refundedAt = new Date();
@@ -221,6 +236,12 @@ router.put("/:id/cancel", protect, async (req, res) => {
       await Payment.findOneAndUpdate(
         { order: order._id },
         { status: "refunded", refundedAt: new Date() }
+      );
+    } else if (order.paymentStatus === "pending") {
+      order.paymentStatus = "failed";
+      await Payment.findOneAndUpdate(
+        { order: order._id, status: { $in: ["initiated", "pending"] } },
+        { status: "failed", failureReason: "Order cancelled by customer" }
       );
     }
     await order.save();

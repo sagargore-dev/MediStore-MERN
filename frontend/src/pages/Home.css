@@ -13,7 +13,7 @@ body {
 .banner-slider .slick-dots { bottom: 18px; }
 .banner-slider .slick-prev { left: 22px; z-index: 2; }
 .banner-slider .slick-next { right: 22px; z-index: 2; }
-.banner-img    { width: 100%; height: auto; border-radius: 12px; display: block; }
+.banner-img    { width: 100%; height: auto; aspect-ratio: 1249 / 302; border-radius: 12px; display: block; }
 
 /* ── Hero Section ── */
 .head {
@@ -36,7 +36,7 @@ body {
 .head-text          { max-width: 500px; }
 .head-text h1       { font-size: 46px; margin-bottom: 20px; }
 .head-text p        { font-size: 18px; margin-bottom: 16px; line-height: 1.6; }
-.head-text strong   { color: #c0392b; }
+.head-text strong   { color: #8e1b0f; }
 
 /* ── Product Sections ── */
 .services    { padding: 24px 40px; }
@@ -94,7 +94,8 @@ body {
   }
   .head img {
     width: 100%;
-    height: 190px;
+    height: auto;
+    aspect-ratio: 3 / 2;
     border-radius: 10px;
     object-fit: cover;
   }
