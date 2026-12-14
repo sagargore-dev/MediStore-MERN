@@ -31,9 +31,13 @@ const orderSchema = new mongoose.Schema(
     shippingAddress: {
       name: String,
       phone: String,
+      alternatePhone: String,
       address: String,
+      landmark: String,
       city: String,
+      state: String,
       pincode: String,
+      addressType: String,
     },
     transactionId: { type: String },
     paymentRecord: { type: mongoose.Schema.Types.ObjectId, ref: "Payment" },

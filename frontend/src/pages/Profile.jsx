@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from "react";
 import {
   Box, Card, CardContent, Typography, TextField, Button,
-  Avatar, Chip, Divider
+  Avatar, Chip, Divider, MenuItem, ToggleButtonGroup, ToggleButton
 } from "@mui/material";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
@@ -12,20 +12,31 @@ import { API_BASE } from "../utils/api.jsx";
 import { swSuccess, swError, swValidation } from "../utils/swal.jsx";
 import PasswordField from "../components/PasswordField.jsx";
 import { resizeImageFileToDataUrl } from "../utils/image.js";
+import { isValidPhone, isValidPincode } from "../utils/validation.js";
+
+function mapUserToForm(u) {
+  return {
+    name: u?.name || "",
+    phone: u?.phone || "",
+    alternatePhone: u?.alternatePhone || "",
+    address: u?.address || "",
+    landmark: u?.landmark || "",
+    city: u?.city || "",
+    state: u?.state || "",
+    pincode: u?.pincode || "",
+    addressType: u?.addressType || "home",
+    gender: u?.gender || "",
+    dateOfBirth: u?.dateOfBirth || "",
+    profilePhoto: u?.profilePhoto || "",
+  };
+}
 
 export default function Profile() {
   const { user, token, login, logout, hasJwtFormat } = useAuth();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
 
-  const [form, setForm] = useState({
-    name: user?.name || "",
-    phone: user?.phone || "",
-    address: user?.address || "",
-    city: user?.city || "",
-    pincode: user?.pincode || "",
-    profilePhoto: user?.profilePhoto || "",
-  });
+  const [form, setForm] = useState(() => mapUserToForm(user));
 
   const [passwords, setPasswords] = useState({
     currentPassword: "",
@@ -38,14 +49,7 @@ export default function Profile() {
       navigate("/login");
       return;
     }
-    setForm({
-      name: user.name || "",
-      phone: user.phone || "",
-      address: user.address || "",
-      city: user.city || "",
-      pincode: user.pincode || "",
-      profilePhoto: user.profilePhoto || "",
-    });
+    setForm(mapUserToForm(user));
   }, [user, token, navigate]);
 
   const handlePhotoUpload = async (e) => {
@@ -61,10 +65,28 @@ export default function Profile() {
     }
   };
 
+  const hasExistingPassword = user?.hasPassword !== false;
+
   const handleSave = async (e) => {
     e.preventDefault();
     if (!form.name.trim()) {
-      swValidation("Name cannot be empty.");
+      swValidation("Full Name is required.");
+      return;
+    }
+    if (!form.phone.trim() || !isValidPhone(form.phone)) {
+      swValidation("Please enter a valid 10-digit mobile number.");
+      return;
+    }
+    if (form.alternatePhone.trim() && !isValidPhone(form.alternatePhone)) {
+      swValidation("Please enter a valid 10-digit alternate phone number.");
+      return;
+    }
+    if (!form.address.trim() || !form.city.trim() || !form.state.trim()) {
+      swValidation("Delivery Address, City, and State are required.");
+      return;
+    }
+    if (!form.pincode.trim() || !isValidPincode(form.pincode)) {
+      swValidation("Please enter a valid 6-digit PIN code.");
       return;
     }
 
@@ -77,7 +99,7 @@ export default function Profile() {
         swValidation("New password and confirm password do not match.");
         return;
       }
-      if (!passwords.currentPassword) {
+      if (hasExistingPassword && !passwords.currentPassword) {
         swValidation("Please enter your current password to change it.");
         return;
       }
@@ -94,13 +116,21 @@ export default function Profile() {
       const payload = {
         name: form.name.trim(),
         phone: form.phone.trim(),
+        alternatePhone: form.alternatePhone.trim(),
         address: form.address.trim(),
+        landmark: form.landmark.trim(),
         city: form.city.trim(),
+        state: form.state.trim(),
         pincode: form.pincode.trim(),
+        addressType: form.addressType || "home",
+        gender: form.gender || "",
+        dateOfBirth: form.dateOfBirth || "",
         profilePhoto: form.profilePhoto,
       };
       if (passwords.newPassword) {
-        payload.currentPassword = passwords.currentPassword;
+        if (hasExistingPassword) {
+          payload.currentPassword = passwords.currentPassword;
+        }
         payload.newPassword = passwords.newPassword;
       }
 
@@ -110,7 +140,7 @@ export default function Profile() {
 
       login(res.data.user, res.data.token);
       setPasswords({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      swSuccess("Profile Updated!", "Your profile details have been saved.");
+      swSuccess("Profile Updated!", "Your profile and delivery details have been saved.");
     } catch (err) {
       if (err.response?.status === 401) {
         logout();
@@ -129,7 +159,7 @@ export default function Profile() {
     <>
       <HomeNavbar />
       <Box sx={{ minHeight: "100vh", background: "rgb(218,250,239)", p: { xs: 2, md: 4 } }}>
-        <Box sx={{ maxWidth: 600, mx: "auto" }}>
+        <Box sx={{ maxWidth: 680, mx: "auto" }}>
           <Typography variant="h4" sx={{ fontWeight: 800, mb: 3, color: "#00695c", fontSize: { xs: "22px", md: "32px" } }}>
             👤 Edit Profile
           </Typography>
@@ -165,61 +195,164 @@ export default function Profile() {
                     )}
                   </Box>
                 </Box>
-                <Chip
-                  label={user.role?.toUpperCase() || "USER"}
-                  size="small"
-                  color={user.role === "admin" ? "error" : "success"}
-                  sx={{ fontWeight: 700 }}
-                />
+                <Box sx={{ display: "flex", gap: 1, flexWrap: "wrap" }}>
+                  {user.authProvider === "google" && (
+                    <Chip label="Google Linked" size="small" color="info" variant="outlined" sx={{ fontWeight: 700 }} />
+                  )}
+                  <Chip
+                    label={user.role?.toUpperCase() || "USER"}
+                    size="small"
+                    color={user.role === "admin" ? "error" : "success"}
+                    sx={{ fontWeight: 700 }}
+                  />
+                </Box>
               </Box>
 
               <Divider sx={{ mb: 3 }} />
 
               <Box component="form" onSubmit={handleSave} sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+                <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "#00695c" }}>
+                  Personal Details
+                </Typography>
+
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
+                  <TextField
+                    label="Full Name"
+                    placeholder="e.g. Rahul Sharma"
+                    autoComplete="name"
+                    size="small"
+                    fullWidth
+                    required
+                    value={form.name}
+                    onChange={(e) => setForm({ ...form, name: e.target.value })}
+                  />
+                  <TextField
+                    label="Email Address"
+                    placeholder="your@email.com"
+                    size="small"
+                    fullWidth
+                    value={user.email}
+                    disabled
+                    helperText="Verified account email cannot be changed"
+                  />
+                </Box>
+
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
+                  <TextField
+                    label="Mobile Number"
+                    placeholder="10-digit mobile (e.g. 9876543210)"
+                    autoComplete="tel"
+                    type="tel"
+                    size="small"
+                    fullWidth
+                    required
+                    value={form.phone}
+                    onChange={(e) => setForm({ ...form, phone: e.target.value })}
+                  />
+                  <TextField
+                    label="Alternate Phone (Optional)"
+                    placeholder="e.g. 9823012345"
+                    type="tel"
+                    size="small"
+                    fullWidth
+                    value={form.alternatePhone}
+                    onChange={(e) => setForm({ ...form, alternatePhone: e.target.value })}
+                  />
+                </Box>
+
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr" }, gap: 2 }}>
+                  <TextField
+                    select
+                    label="Gender (Optional)"
+                    size="small"
+                    fullWidth
+                    value={form.gender}
+                    onChange={(e) => setForm({ ...form, gender: e.target.value })}
+                  >
+                    <MenuItem value="">Prefer not to say</MenuItem>
+                    <MenuItem value="male">Male</MenuItem>
+                    <MenuItem value="female">Female</MenuItem>
+                    <MenuItem value="other">Other</MenuItem>
+                  </TextField>
+                  <TextField
+                    label="Date of Birth (Optional)"
+                    type="date"
+                    size="small"
+                    fullWidth
+                    InputLabelProps={{ shrink: true }}
+                    value={form.dateOfBirth}
+                    onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })}
+                  />
+                </Box>
+
+                <Divider sx={{ my: 1 }} />
+                <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 1 }}>
+                  <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "#00695c" }}>
+                    Default Shipping &amp; Delivery Address
+                  </Typography>
+                  <ToggleButtonGroup
+                    size="small"
+                    exclusive
+                    value={form.addressType}
+                    onChange={(_, next) => next && setForm({ ...form, addressType: next })}
+                    aria-label="Address type"
+                  >
+                    <ToggleButton value="home" sx={{ textTransform: "none", px: 1.5 }}>Home</ToggleButton>
+                    <ToggleButton value="work" sx={{ textTransform: "none", px: 1.5 }}>Work</ToggleButton>
+                    <ToggleButton value="other" sx={{ textTransform: "none", px: 1.5 }}>Other</ToggleButton>
+                  </ToggleButtonGroup>
+                </Box>
+
                 <TextField
-                  label="Full Name"
+                  label="Flat / House No., Building, Street, Area"
+                  placeholder="e.g. Flat 204, Sai Enclave, MG Road, Sector 4"
+                  autoComplete="street-address"
                   size="small"
                   fullWidth
                   required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                />
-                <TextField
-                  label="Email"
-                  size="small"
-                  fullWidth
-                  value={user.email}
-                  disabled
-                  helperText="Email address cannot be changed"
-                />
-                <TextField
-                  label="Phone Number"
-                  size="small"
-                  fullWidth
-                  value={form.phone}
-                  onChange={(e) => setForm({ ...form, phone: e.target.value })}
-                />
-                <TextField
-                  label="Default Shipping Address"
-                  size="small"
-                  fullWidth
                   multiline
                   rows={2}
                   value={form.address}
                   onChange={(e) => setForm({ ...form, address: e.target.value })}
                 />
-                <Box sx={{ display: "flex", gap: 2 }}>
+
+                <TextField
+                  label="Landmark (Optional)"
+                  placeholder="e.g. Near City Hospital, Opposite Metro Gate 2"
+                  size="small"
+                  fullWidth
+                  value={form.landmark}
+                  onChange={(e) => setForm({ ...form, landmark: e.target.value })}
+                />
+
+                <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 2 }}>
                   <TextField
-                    label="City"
+                    label="City / Town"
+                    placeholder="e.g. Ahilyanagar"
+                    autoComplete="address-level2"
                     size="small"
                     fullWidth
+                    required
                     value={form.city}
                     onChange={(e) => setForm({ ...form, city: e.target.value })}
                   />
                   <TextField
-                    label="Pincode"
+                    label="State"
+                    placeholder="e.g. Maharashtra"
+                    autoComplete="address-level1"
                     size="small"
                     fullWidth
+                    required
+                    value={form.state}
+                    onChange={(e) => setForm({ ...form, state: e.target.value })}
+                  />
+                  <TextField
+                    label="PIN Code"
+                    placeholder="6-digit PIN (e.g. 414001)"
+                    autoComplete="postal-code"
+                    size="small"
+                    fullWidth
+                    required
                     value={form.pincode}
                     onChange={(e) => setForm({ ...form, pincode: e.target.value })}
                   />
@@ -227,19 +360,23 @@ export default function Profile() {
 
                 <Divider sx={{ my: 1 }} />
                 <Typography variant="subtitle2" sx={{ fontWeight: 700, color: "#00695c" }}>
-                  Change Password (optional)
+                  {hasExistingPassword ? "Change Password (optional)" : "Set Account Password (optional)"}
                 </Typography>
 
-                <PasswordField
-                  label="Current Password"
-                  size="small"
-                  fullWidth
-                  value={passwords.currentPassword}
-                  onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
-                />
+                {hasExistingPassword && (
+                  <PasswordField
+                    label="Current Password"
+                    placeholder="Enter your current password"
+                    size="small"
+                    fullWidth
+                    value={passwords.currentPassword}
+                    onChange={(e) => setPasswords({ ...passwords, currentPassword: e.target.value })}
+                  />
+                )}
                 <Box sx={{ display: "flex", gap: 2, flexDirection: { xs: "column", sm: "row" } }}>
                   <PasswordField
                     label="New Password"
+                    placeholder="Minimum 6 characters"
                     size="small"
                     fullWidth
                     value={passwords.newPassword}
@@ -247,6 +384,7 @@ export default function Profile() {
                   />
                   <PasswordField
                     label="Confirm New Password"
+                    placeholder="Re-enter new password"
                     size="small"
                     fullWidth
                     value={passwords.confirmPassword}

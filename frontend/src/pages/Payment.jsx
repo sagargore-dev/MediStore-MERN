@@ -51,9 +51,13 @@ export default function Payment() {
   const [address, setAddress] = useState({
     name: user?.name || "",
     phone: user?.phone || "",
+    alternatePhone: user?.alternatePhone || "",
     address: user?.address || "",
+    landmark: user?.landmark || "",
     city: user?.city || "",
-    pincode: user?.pincode || ""
+    state: user?.state || "",
+    pincode: user?.pincode || "",
+    addressType: user?.addressType || "home",
   });
   const [errors, setErrors] = useState({});
 
@@ -326,17 +330,90 @@ export default function Payment() {
                   <Box>
                     <Typography variant="h6" sx={{ fontWeight: 700, mb: 3 }}>📍 Shipping Address</Typography>
                     <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
-                      <TextField label="Full Name" value={address.name} error={!!errors.name} helperText={errors.name}
-                        onChange={(e) => setAddress({ ...address, name: e.target.value })} fullWidth size="small" />
-                      <TextField label="Phone Number" value={address.phone} error={!!errors.phone} helperText={errors.phone}
-                        onChange={(e) => setAddress({ ...address, phone: e.target.value })} fullWidth size="small" />
-                      <TextField label="Address" value={address.address} error={!!errors.address} helperText={errors.address}
-                        onChange={(e) => setAddress({ ...address, address: e.target.value })} fullWidth multiline rows={2} size="small" />
-                      <Box sx={{ display: "flex", gap: 2 }}>
-                        <TextField label="City" value={address.city} error={!!errors.city} helperText={errors.city}
-                          onChange={(e) => setAddress({ ...address, city: e.target.value })} fullWidth size="small" />
-                        <TextField label="Pincode" value={address.pincode} error={!!errors.pincode} helperText={errors.pincode}
-                          onChange={(e) => setAddress({ ...address, pincode: e.target.value })} fullWidth size="small" />
+                      <TextField
+                        label="Full Name"
+                        placeholder="e.g. Rahul Sharma"
+                        required
+                        value={address.name}
+                        error={!!errors.name}
+                        helperText={errors.name}
+                        onChange={(e) => setAddress({ ...address, name: e.target.value })}
+                        fullWidth
+                        size="small"
+                      />
+                      <Box sx={{ display: "flex", gap: 2, flexDirection: { xs: "column", sm: "row" } }}>
+                        <TextField
+                          label="Mobile Number"
+                          placeholder="10-digit mobile (e.g. 9876543210)"
+                          required
+                          value={address.phone}
+                          error={!!errors.phone}
+                          helperText={errors.phone}
+                          onChange={(e) => setAddress({ ...address, phone: e.target.value })}
+                          fullWidth
+                          size="small"
+                        />
+                        <TextField
+                          label="Alternate Phone (Optional)"
+                          placeholder="e.g. 9823012345"
+                          value={address.alternatePhone}
+                          onChange={(e) => setAddress({ ...address, alternatePhone: e.target.value })}
+                          fullWidth
+                          size="small"
+                        />
+                      </Box>
+                      <TextField
+                        label="Flat / House No., Building, Street, Area"
+                        placeholder="House / Flat No., Street Name, Locality"
+                        required
+                        value={address.address}
+                        error={!!errors.address}
+                        helperText={errors.address}
+                        onChange={(e) => setAddress({ ...address, address: e.target.value })}
+                        fullWidth
+                        multiline
+                        rows={2}
+                        size="small"
+                      />
+                      <TextField
+                        label="Landmark (Optional)"
+                        placeholder="e.g. Near City Hospital, Opp. Bus Stand"
+                        value={address.landmark}
+                        onChange={(e) => setAddress({ ...address, landmark: e.target.value })}
+                        fullWidth
+                        size="small"
+                      />
+                      <Box sx={{ display: "grid", gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr 1fr" }, gap: 2 }}>
+                        <TextField
+                          label="City"
+                          placeholder="e.g. Pune"
+                          required
+                          value={address.city}
+                          error={!!errors.city}
+                          helperText={errors.city}
+                          onChange={(e) => setAddress({ ...address, city: e.target.value })}
+                          fullWidth
+                          size="small"
+                        />
+                        <TextField
+                          label="State"
+                          placeholder="e.g. Maharashtra"
+                          value={address.state}
+                          onChange={(e) => setAddress({ ...address, state: e.target.value })}
+                          fullWidth
+                          size="small"
+                        />
+                        <TextField
+                          label="PIN Code"
+                          placeholder="6-digit PIN (e.g. 411001)"
+                          required
+                          value={address.pincode}
+                          error={!!errors.pincode}
+                          helperText={errors.pincode}
+                          onChange={(e) => setAddress({ ...address, pincode: e.target.value })}
+                          fullWidth
+                          size="small"
+                        />
                       </Box>
                     </Box>
                   </Box>
@@ -494,7 +571,9 @@ export default function Payment() {
                   <Box>
                     <Typography variant="h6" sx={{ fontWeight: 700, mb: 2 }}>✅ Confirm Your Order</Typography>
                     <Alert severity="info" sx={{ mb: 2 }}>
-                      Delivering to: <b>{address.name}</b>, {address.address}, {address.city} — {address.pincode}
+                      Delivering to: <b>{address.name}</b>, {address.address}
+                      {address.landmark ? `, Near ${address.landmark}` : ""}, {address.city}
+                      {address.state ? `, ${address.state}` : ""} — {address.pincode}
                     </Alert>
                     <Alert severity="success" sx={{ mb: 2 }}>
                       Payment: <b>{paymentMethod.toUpperCase()}</b>

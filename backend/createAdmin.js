@@ -10,7 +10,10 @@ if (!ADMIN_EMAIL || ADMIN_PASSWORD.length < 8) {
   process.exit(1);
 }
 
-mongoose.connect(process.env.MONGO_URI).then(async () => {
+mongoose.connect(process.env.MONGO_URI, {
+  family: 4,
+  serverSelectionTimeoutMS: 10000,
+}).then(async () => {
   const User = require('./models/User');
   const existing = await User.findOne({ email: ADMIN_EMAIL });
   if (existing) {

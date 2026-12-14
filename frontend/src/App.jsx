@@ -8,6 +8,8 @@ import { ADMIN_BASE_PATH } from "./utils/api.jsx";
 
 const Login = lazy(() => import("./pages/Login.jsx"));
 const Signup = lazy(() => import("./pages/Signup.jsx"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword.jsx"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword.jsx"));
 const About = lazy(() => import("./pages/About.jsx"));
 const Services = lazy(() => import("./pages/Services.jsx"));
 const Contact = lazy(() => import("./pages/Contact.jsx"));
@@ -49,6 +51,8 @@ function App() {
             <Route path="/" element={<Home />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/forgot-password" element={<ForgotPassword />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
             <Route path="/about" element={<About />} />
             <Route path="/services" element={<Services />} />
             <Route path="/contact" element={<Contact />} />

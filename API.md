@@ -26,11 +26,15 @@ Base URLs:
 ### Auth (`/api/auth`)
 | Method & Path | Access | Description & Validation |
 | :--- | :--- | :--- |
-| `POST /signup` | Public (RL) | Registers `user` (`name`, valid `email`, `password` >= 6 chars). Returns `201 { message, token, user }`. |
+| `GET /config` | Public | Returns public `{ googleClientId, googleAuthEnabled, passwordResetEnabled }`. |
+| `POST /signup` | Public (RL) | Registers `user` (`name`, valid `email`, `password` >= 6 chars, optional e-commerce `phone`, `address`, `landmark`, `city`, `state`, `pincode`). Returns `201 { message, token, user }`. |
 | `POST /login` | Public (RL) | Verifies email, active status, and `bcryptjs` hash. Returns `200 { message, token, user }`. |
+| `POST /google` | Public (RL) | Verifies Google ID token (`google-auth-library`), blocks inactive/admin accounts, creates or links `user`, returns `{ message, token, user, isNewUser }`. |
+| `POST /forgot-password` | Public (RL: 10/15m) | Sends a 6-digit OTP (10-min expiry) via free email gateway (Brevo / Resend / Gmail SMTP / Ethereal dev). Always returns generic `200` if configured. |
+| `POST /reset-password` | Public (RL: 10/15m) | Verifies `{ email, otp, password }` against SHA-256 OTP hash (max 5 wrong attempts) & expiry, updates `bcryptjs` password hash, clears OTP fields. |
 | `POST /admin-login` | Public (RL) | Verifies admin account (`role: "admin"`, `isActive`) with constant-work `401` on invalid credentials. |
 | `GET /me` | Protect | Returns current serialized `user` from database (`200`). |
-| `PUT /profile` | Protect | Updates `name`, `phone`, `address`, `city`, `pincode`, validated `profilePhoto`, and optional password (`currentPassword` required). |
+| `PUT /profile` | Protect | Updates `name`, `phone`, `alternatePhone`, `address`, `landmark`, `city`, `state`, `pincode`, `addressType`, `gender`, `dateOfBirth`, validated `profilePhoto`, and optional password (`currentPassword` required when `hasPassword`). |
 
 ### Products (`/api/products`)
 | Method & Path | Access | Description |

@@ -25,7 +25,9 @@ const { protect, adminOnly } = require("../middleware/auth");
  */
 router.get("/users", protect, adminOnly, async (req, res) => {
   try {
-    const users = await User.find({ role: "user" }).select("-password").sort({ createdAt: -1 });
+    const users = await User.find({ role: "user" })
+      .select("-password -resetPasswordTokenHash -resetPasswordExpires -resetPasswordAttempts")
+      .sort({ createdAt: -1 });
     res.json(users);
   } catch (err) {
     res.status(500).json({ message: "Server error" });

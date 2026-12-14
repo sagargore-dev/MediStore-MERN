@@ -7,6 +7,7 @@ import {
 import MenuIcon from "@mui/icons-material/Menu";
 import SearchIcon from "@mui/icons-material/Search";
 import ShoppingCartIcon from "@mui/icons-material/ShoppingCart";
+import Inventory2OutlinedIcon from "@mui/icons-material/Inventory2Outlined";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 import { swLogout, swLoginRequired } from "../utils/swal.jsx";
@@ -198,7 +199,7 @@ export default function HomeNavbar() {
             sx={{ color: "black", p: { xs: 0.5, sm: 1 } }}
           >
             <Badge badgeContent={cartCount} color="error">
-              <ShoppingCartIcon fontSize="small" />
+              <ShoppingCartIcon sx={{ fontSize: { xs: 22, sm: 24 } }} />
             </Badge>
           </IconButton>
 
@@ -213,14 +214,17 @@ export default function HomeNavbar() {
               backgroundColor: "rgba(0,0,0,0.06)",
               borderRadius: 3,
               px: { xs: 1, sm: 1.5 },
-              py: 0.5,
+              py: { xs: 0.6, sm: 0.7 },
               minWidth: 0,
-              fontSize: { xs: "12px", sm: "14px" },
+              fontSize: { xs: "13px", sm: "14px" },
               whiteSpace: "nowrap",
+              display: "inline-flex",
+              alignItems: "center",
+              gap: { xs: 0, sm: 0.6 },
               "&:hover": { backgroundColor: "rgba(0,0,0,0.12)" },
             }}
           >
-            <Box component="span" sx={{ mr: { xs: 0, sm: 0.5 } }}>📦</Box>
+            <Inventory2OutlinedIcon sx={{ fontSize: { xs: 22, sm: 24 } }} />
             <Box component="span" sx={{ display: { xs: "none", sm: "inline" } }}>
               My Orders
             </Box>

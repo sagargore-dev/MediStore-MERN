@@ -1,6 +1,6 @@
 
 const path = require("path");
-require("dotenv").config({ path: path.join(__dirname, ".env") });
+require("dotenv").config({ path: path.join(__dirname, ".env"), override: true });
 
 const express = require("express");
 const mongoose = require("mongoose");
@@ -44,6 +44,7 @@ const allowedOrigins = [
     .map((url) => url.trim().replace(/\/$/, ""))
     .filter(Boolean),
 ];
+app.locals.allowedOrigins = allowedOrigins;
 
 app.use(
   cors({
@@ -145,9 +146,18 @@ const reviewRateLimiter = createRateLimiter({
   message: "Too many review submissions. Please wait a few minutes and try again.",
 });
 
+const passwordResetRateLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: "Too many password reset attempts. Please wait a few minutes and try again.",
+});
+
 app.use("/api/auth/login", authRateLimiter);
 app.use("/api/auth/signup", authRateLimiter);
 app.use("/api/auth/admin-login", authRateLimiter);
+app.use("/api/auth/google", authRateLimiter);
+app.use("/api/auth/forgot-password", passwordResetRateLimiter);
+app.use("/api/auth/reset-password", passwordResetRateLimiter);
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/orders", require("./routes/orders"));
 app.use("/api/payment", require("./routes/payment"));
@@ -228,7 +238,11 @@ async function startServer() {
       throw new Error("MONGO_URI is missing in environment variables");
     }
 
-    await mongoose.connect(process.env.MONGO_URI);
+    // Force IPv4 sockets so Node 22+/Windows does not hit Atlas TLS alert 80 over unwhitelisted IPv6
+    await mongoose.connect(process.env.MONGO_URI, {
+      family: 4,
+      serverSelectionTimeoutMS: 10000,
+    });
 
     console.log("MongoDB Atlas Connected");
 

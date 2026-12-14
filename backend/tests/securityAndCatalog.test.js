@@ -98,3 +98,69 @@ test("resolveVerifiedOrderItems rejects prototype property names and duplicate-l
   const tooMany = Array.from({ length: 51 }, () => ({ productId: "1", price: 25, quantity: 1 }));
   await assert.rejects(() => resolveVerifiedOrderItems(tooMany), /maximum 50/);
 });
+
+test("auth helpers sanitize e-commerce profile fields and strip secrets on serializeUser", () => {
+  const authRouter = require("../routes/auth");
+  const { extractProfileUpdates, serializeUser } = authRouter._helpers;
+
+  const valid = extractProfileUpdates({
+    phone: "9876543210",
+    alternatePhone: "9823012345",
+    address: "Flat 204, MG Road",
+    landmark: "Near City Hospital",
+    city: "Pune",
+    state: "Maharashtra",
+    pincode: "411001",
+    addressType: "WORK",
+    gender: "MALE",
+    dateOfBirth: "1998-05-12",
+  });
+  assert.equal(valid.error, undefined);
+  assert.equal(valid.updates.addressType, "work");
+  assert.equal(valid.updates.gender, "male");
+  assert.equal(valid.updates.pincode, "411001");
+
+  const badPhone = extractProfileUpdates({ phone: "12345" });
+  assert.match(badPhone.error, /10 to 15 digits/);
+
+  const badPin = extractProfileUpdates({ pincode: "123" });
+  assert.match(badPin.error, /PIN/i);
+
+  const serialized = serializeUser({
+    _id: "u1",
+    name: "Rahul",
+    email: "rahul@example.com",
+    role: "user",
+    password: "$2a$10$hashedpassword",
+    resetPasswordTokenHash: "secret-hash",
+    googleId: "gid-123",
+    authProvider: "local",
+    phone: "9876543210",
+    state: "Maharashtra",
+  });
+  assert.equal(serialized.hasPassword, true);
+  assert.equal(serialized.password, undefined);
+  assert.equal(serialized.resetPasswordTokenHash, undefined);
+  assert.equal(serialized.googleId, undefined);
+});
+
+test("mailer escapes HTML in reset password OTP emails and auth OTP hashes verify safely", () => {
+  const { buildResetEmailContent, escapeHtml } = require("../utils/mailer");
+  const { hashResetOtp, verifyResetOtpHash } = require("../routes/auth")._helpers;
+  assert.equal(escapeHtml('<script>"alert"</script>'), "&lt;script&gt;&quot;alert&quot;&lt;/script&gt;");
+
+  const email = buildResetEmailContent({
+    name: '<b>Rahul</b>',
+    otp: "482910",
+    expiresMinutes: 10,
+  });
+  assert.ok(email.html.includes("&lt;b&gt;Rahul&lt;/b&gt;"));
+  assert.ok(!email.html.includes("<b>Rahul</b>"));
+  assert.ok(email.html.includes("482910"));
+  assert.ok(email.subject.includes("482910"));
+
+  const hash = hashResetOtp("Rahul@Example.com", "482910");
+  assert.equal(verifyResetOtpHash("rahul@example.com", "482910", hash), true);
+  assert.equal(verifyResetOtpHash("rahul@example.com", "000000", hash), false);
+  assert.equal(verifyResetOtpHash("other@example.com", "482910", hash), false);
+});

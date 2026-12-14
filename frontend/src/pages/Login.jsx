@@ -5,6 +5,7 @@ import CardContent from "@mui/material/CardContent";
 import Button from "@mui/material/Button";
 import Typography from "@mui/material/Typography";
 import TextField from "@mui/material/TextField";
+import Divider from "@mui/material/Divider";
 import { Box } from "@mui/system";
 import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
@@ -13,6 +14,7 @@ import axios from "axios";
 import { useAuth } from "../context/AuthContext.jsx";
 import { API_BASE } from "../utils/api.jsx";
 import PasswordField from "../components/PasswordField.jsx";
+import GoogleAuthButton from "../components/GoogleAuthButton.jsx";
 import { isValidEmail, getEmailHelperText } from "../utils/validation.js";
 
 function Login() {
@@ -104,22 +106,25 @@ function Login() {
         <Card
           sx={{
             width: "100%",
-            maxWidth: 380,
+            maxWidth: 400,
             borderRadius: 3,
             boxShadow: "0 4px 20px rgba(0,0,0,0.15)",
           }}
         >
           <CardContent sx={{ p: { xs: 3, sm: 4 } }}>
-            <Typography variant="h5" align="center" sx={{ fontWeight: "bold", mb: 1 }}>
+            <Typography variant="h5" align="center" sx={{ fontWeight: "bold", mb: 1, color: "#004d40" }}>
               Login
             </Typography>
-            <Typography align="center" sx={{ fontSize: 13, color: "#888", mb: 2 }}>
+            <Typography align="center" sx={{ fontSize: 13, color: "#666", mb: 2 }}>
               Welcome back to MediStore
             </Typography>
 
             <TextField
-              label="Email"
+              label="Email Address"
+              placeholder="e.g. rahul@gmail.com"
+              autoComplete="email"
               type="email"
+              required
               variant="outlined"
               size="small"
               fullWidth
@@ -132,6 +137,9 @@ function Login() {
             />
             <PasswordField
               label="Password"
+              placeholder="Enter your password"
+              autoComplete="current-password"
+              required
               variant="outlined"
               size="small"
               fullWidth
@@ -140,6 +148,15 @@ function Login() {
               onChange={(e) => setPassword(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && HandleLogin()}
             />
+
+            <Box sx={{ display: "flex", justifyContent: "flex-end", mt: 0.5 }}>
+              <Link
+                to="/forgot-password"
+                style={{ color: "#00695c", fontSize: "13px", fontWeight: 600, textDecoration: "none" }}
+              >
+                Forgot Password?
+              </Link>
+            </Box>
 
             <Button
               variant="contained"
@@ -159,8 +176,12 @@ function Login() {
               {loading ? "Logging in…" : "Login"}
             </Button>
 
+            <Divider sx={{ my: 2, fontSize: 12, color: "#777" }}>OR</Divider>
+
+            <GoogleAuthButton mode="login" disabled={loading} />
+
             <Typography sx={{ mt: 2, fontSize: "14px", textAlign: "center" }}>
-              Don't have an account?{" "}
+              Don&apos;t have an account?{" "}
               <Link to="/signup" style={{ color: "#00897b", textDecoration: "none", fontWeight: 600 }}>
                 Sign Up
               </Link>

@@ -12,15 +12,26 @@
 | Field | Type | Constraints / Default |
 | :--- | :--- | :--- |
 | `_id` | ObjectId | Primary Key |
-| `name` | String | `required`, `trim` |
-| `email` | String | `required`, `unique`, `lowercase`, `trim` |
-| `password` | String | `required` (bcryptjs hash, cost 10) |
+| `name` | String | `required`, `trim`, `maxlength: 100` |
+| `email` | String | `required`, `unique`, `lowercase`, `trim`, `maxlength: 150` |
+| `password` | String | Optional for Google accounts (`""`), `bcryptjs` hash when set |
 | `role` | String | Enum `["user", "admin"]`, default `"user"` |
-| `phone` | String | `trim`, default `""` |
-| `address` | String | `trim`, default `""` |
-| `city` | String | `trim`, default `""` |
-| `pincode` | String | `trim`, default `""` |
+| `authProvider` | String | Enum `["local", "google"]`, default `"local"` |
+| `googleId` | String | Google `sub` identifier (stripped by `serializeUser`) |
+| `phone` | String | `trim`, default `""`, `maxlength: 20` |
+| `alternatePhone` | String | `trim`, default `""`, `maxlength: 20` |
+| `address` | String | `trim`, default `""`, `maxlength: 300` |
+| `landmark` | String | `trim`, default `""`, `maxlength: 150` |
+| `city` | String | `trim`, default `""`, `maxlength: 100` |
+| `state` | String | `trim`, default `""`, `maxlength: 100` |
+| `pincode` | String | `trim`, default `""`, `maxlength: 12` |
+| `addressType` | String | Enum `["home", "work", "other"]`, default `"home"` |
+| `gender` | String | Enum `["", "male", "female", "other"]`, default `""` |
+| `dateOfBirth` | String | `trim`, default `""`, `maxlength: 20` |
 | `profilePhoto` | String | `trim`, default `""` |
+| `resetPasswordTokenHash` | String | SHA-256 hash of 10-min 6-digit password reset OTP (stripped on read) |
+| `resetPasswordExpires` | Date | Expiry timestamp for reset OTP (stripped on read) |
+| `resetPasswordAttempts` | Number | Failed OTP attempt counter, max 5 before lockout (stripped on read) |
 | `isActive` | Boolean | default `true` |
 | `createdAt`, `updatedAt` | Date | Mongoose `timestamps: true` |
 
